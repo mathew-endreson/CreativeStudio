@@ -384,6 +384,51 @@ export type BrandWords = { hue: string; deep_word: string; dark_word: string; pa
 export type BrandInfo = { managed: boolean; studio: boolean; dir: string; brand: Brand; house: boolean; presets: BrandPreset[]; roles: BrandRoles; words: BrandWords; applied: boolean; house_kept: boolean; guide: string };
 export type BrandDerived = { brand: Brand; roles: BrandRoles; words: BrandWords; target_hue: number | null; hue_band: [number, number] | null };
 
+// ---- the timeline editor: one ad edited by hand (engine/bluxtech_engine/timeline.py)
+
+export type TLSeg = { src: string; a0: number; a1: number; v0: number | null; v1: number | null; text?: string };
+/** A picture of the ad in SOURCE time, tied to the clip `seg` (an index into `segs`). */
+export type TLBeat = { lib: string; side: "C" | "L" | "R"; in: number; out: number; keys: number[]; breathe: number[]; shake: number[]; bottom: number | null; size: number | null; x: number | null; mirror: boolean; seg: number; src: string };
+export type TLSource = {
+  key: string;
+  label: string;
+  duration: number | null;
+  copy: boolean;
+  words: Segment[];
+  silences: [number, number][];
+  cuts: number[];
+  rms: { hop: number; db: number[] } | null;
+  lines: Line[];
+  hook_end: number | null;
+  body_start: number | null;
+  cta_start: number | null;
+  busy: Busy[];
+};
+/** A product picture prepared as the ad shows it (trimmed to its subject): `w0` x `h0` px, at `url`. */
+export type TLPicture = { id: string; file: string; url: string; w0: number | null; h0: number | null; problem: string; tagged: boolean; motion: string; keywords: PictureKeywords };
+export type TLLayout = { box: number; bottom: number; side_cx: Record<string, number>; edge: number };
+export type TLState = { built: boolean; ad: boolean; ad_path: string | null; raw: boolean; locked: boolean; built_at: string | null; rendered_at: string | null; warnings: string[] };
+export type TimelineData = {
+  id: string;
+  name: string;
+  file_name: string | null;
+  dur: number;
+  segs: TLSeg[];
+  offsets: number[];
+  body: number[];
+  cta: number | null;
+  hook_beats: boolean;
+  beats: TLBeat[];
+  own_beats: boolean;
+  plan_file: string;
+  edited_at: string | null;
+  sources: Record<string, TLSource>;
+  pictures: TLPicture[];
+  layout: TLLayout;
+  state: TLState;
+};
+export type TimelineSave = { segs: TLSeg[]; body: number[]; cta: number | null; hook_beats: boolean; beats: Omit<TLBeat, "src">[] };
+
 async function req<T>(url: string, init?: RequestInit): Promise<T> {
   const r = await fetch(url, init);
   if (!r.ok) {
@@ -444,6 +489,13 @@ export const api = {
   fix: (slug: string, id: string, note = "") => req<{ jobs: Job[] }>(`/api/products/${slug}/fix`, json("POST", { id, note })),
   revise: (slug: string, id: string, feedback: string) => req<{ jobs: Job[] }>(`/api/products/${slug}/revise`, json("POST", { id, feedback })),
   results: (slug: string) => req<Results>(`/api/products/${slug}/results`),
+  /** The timeline editor: one ad's clips and pictures, with everything the editor shows. */
+  timeline: (slug: string, mid: string) => req<TimelineData>(`/api/products/${slug}/mixes/${q(mid)}/timeline`),
+  saveTimeline: (slug: string, mid: string, body: TimelineSave) => req<TimelineData>(`/api/products/${slug}/mixes/${q(mid)}/timeline`, json("PUT", body)),
+  /** The pictures of this ad follow the plan again (the clips stay). */
+  resetTimelinePictures: (slug: string, mid: string) => req<TimelineData>(`/api/products/${slug}/mixes/${q(mid)}/timeline`, { method: "DELETE" }),
+  /** Build + check (+ render under the same file name) from what is on disk: no Claude. */
+  rebuild: (slug: string, mid: string, render = true) => req<{ jobs: Job[] }>(`/api/products/${slug}/mixes/${q(mid)}/rebuild`, json("POST", { render })),
 
   freshList: () => req<FreshProject[]>("/api/fresh"),
   freshCreate: (body: { footage: string; name?: string; out_dir?: string; whisper_prompt?: string; slug?: string; assets?: string }) =>

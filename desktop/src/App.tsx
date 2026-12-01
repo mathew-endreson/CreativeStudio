@@ -281,7 +281,7 @@ export default function App() {
 
   const parts = hash.split("/").filter(Boolean);
   let page: ReactNode;
-  if (parts[0] === "p" && parts[1]) page = <Product slug={parts[1]} tab={parts[2] || "analysis"} openJob={openJob} />;
+  if (parts[0] === "p" && parts[1]) page = <Product slug={parts[1]} tab={parts[2] || "analysis"} mid={parts[3]} openJob={openJob} />;
   else if (parts[0] === "new") page = <NewProduct openJob={openJob} />;
   else if (parts[0] === "fresh") page = <Fresh slug={parts[1]} openJob={openJob} />;
   else if (parts[0] === "library") page = <Library />;

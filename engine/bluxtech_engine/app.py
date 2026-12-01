@@ -19,7 +19,7 @@ from fastapi import Body, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import brand, claude_runner, config, darija, environment, fresh, library as piclib, license, products, schemas, schemas_more as SM, security, settings, stages, store
+from . import brand, claude_runner, config, darija, environment, fresh, library as piclib, license, products, schemas, schemas_more as SM, security, settings, stages, store, timeline
 from .jobs import ACTIVE, Jobs, run_cmd
 
 jobs = Jobs()
@@ -505,6 +505,52 @@ def get_results(slug: str):
     return products.results(slug)
 
 
+# ------------------------------------------------------------------ the timeline editor (no Claude)
+
+@app.get("/api/products/{slug}/mixes/{mid}/timeline")
+def get_timeline(slug: str, mid: str):
+    """One ad for the editor: its clips, its pictures (source time, with the clip each sits in), every source's
+    words / silences / voice curve / analysis lines, the product's pictures prepared for the preview."""
+    return timeline.payload(slug, mid)
+
+
+@app.put("/api/products/{slug}/mixes/{mid}/timeline")
+def put_timeline(slug: str, mid: str, body: dict = Body(...)):
+    """The editor's clips and pictures -> mixes.json and the mix's own beats file. Nothing is built here."""
+    try:
+        return timeline.save(slug, mid, body)
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+
+
+@app.delete("/api/products/{slug}/mixes/{mid}/timeline")
+def reset_timeline(slug: str, mid: str):
+    """The pictures go back to the plan (the product's beats file); the clips stay as they are."""
+    return timeline.reset_pictures(slug, mid)
+
+
+@app.post("/api/products/{slug}/mixes/{mid}/rebuild")
+def rebuild_mix(slug: str, mid: str, body: dict = Body({})):
+    """Build + check (+ render under the same file name) one mix from what is on disk: the timeline editor's
+    'Render'. The same mechanical steps as a revision, without the Claude stage."""
+    license.require()
+    d, P, M = store.product(slug)
+    if mid not in M:
+        raise HTTPException(404, "no such mix")
+    if any(j["status"] in ACTIVE and j["kind"] in ("build", "check", "render", "claude") and mid in (j["title"] or "")
+           for j in jobs.list(slug)):
+        raise HTTPException(409, "this ad is already being built or rendered")
+    render = body.get("render") if body.get("render") is not None else True
+    ch = Chain(slug, f"timeline-{int(time.time())}")
+    ch.add("light", "build", f"Build {mid}", batch_cmd("build", d, mid, "--force"))
+    ch.add("light", "check", f"Lint and snapshot {mid}", batch_cmd("check", d, mid, "--force"))
+    if render:
+        dur = M[mid].get("duration")
+        ch.add("heavy", "render", f"Render {mid} (same file name)", batch_cmd("render", d, mid, "--replace", "--force"),
+               work=dur if isinstance(dur, (int, float)) else 35)
+    return {"jobs": ch.jobs()}
+
+
 # ------------------------------------------------------------------ fresh edits
 
 @app.get("/api/fresh")
@@ -800,6 +846,12 @@ def media_frame(slug: str, key: str, frame: int, w: int = 160):
 @app.get("/media/{slug}/img/{name}")
 def media_picture(slug: str, name: str):
     return picture(products.picture_file(slug, name), "no-cache")
+
+
+@app.get("/media/{slug}/pic/{pid}")
+def media_prepared_picture(slug: str, pid: str):
+    """A product picture as the ad shows it (trimmed to its subject), for the timeline editor's preview."""
+    return picture(timeline.picture_file(slug, pid), "max-age=3600")
 
 
 @app.get("/media/{slug}/ad/{mid}")

@@ -46,6 +46,11 @@ const P: Record<string, string> = {
   clock: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 7v5l3 2",
   upload: "M12 16V4M7 9l5-5 5 5M4 20h16",
   download: "M12 4v12M7 11l5 5 5-5M4 20h16",
+  undo: "M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11",
+  redo: "m15 14 5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13",
+  magnet: "M6 15a6 6 0 0 0 12 0V6a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v9M6 15V6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2M6 11h4M14 11h4",
+  zoomIn: "M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.3-4.3M11 8v6M8 11h6",
+  zoomOut: "M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.3-4.3M8 11h6",
 };
 
 export type IconName = keyof typeof P;

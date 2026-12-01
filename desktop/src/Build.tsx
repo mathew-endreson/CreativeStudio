@@ -36,6 +36,9 @@ function MixCard({ slug, m, jobs, onAction, openJob }: { slug: string; m: Result
             {mine[0].title} · <JobTiming job={mine[0]} />
           </button>
         )}
+        <Button small icon="edit" onClick={() => (location.hash = `#/p/${slug}/edit/${m.id}`)} title="Trim the clips, move the pictures and render again by hand: no Claude">
+          Edit on the timeline
+        </Button>
         {m.built && !m.ad && !busy && (
           <Button small icon="share" onClick={() => onAction(api.render(slug, [m.id]))}>
             Render

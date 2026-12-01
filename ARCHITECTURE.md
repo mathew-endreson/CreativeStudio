@@ -10,7 +10,8 @@
 │                                                                                 │
 │  UI (desktop/src, React + TypeScript, served BY the engine)                     │
 │    Login · Activate · Setup · Projects · Analysis · Possible ads ·              │
-│    Build & results · Fresh edit (video timeline) · Library · Settings · Jobs    │
+│    Build & results · Timeline editor (desktop/src/edit) · Fresh edit ·          │
+│    Library · Settings · Jobs                                                    │
 ├──────────────────────────── local AI engine ────────────────────────────────────┤
 │  engine/bluxtech_engine (Python 3.12, FastAPI, 127.0.0.1 only)                  │
 │    security.py   boot token -> HttpOnly cookie; /api and /media need it          │
@@ -23,6 +24,8 @@
 │    agent_runner   `sdk`: Claude Agent SDK (bundled runtime) + API key (DPAPI)    │
 │    products.py / fresh.py   products from a folder, build queue, results,        │
 │                             fresh edits (one footage -> one ad)                  │
+│    timeline.py   one ad edited by hand: clips -> mixes.json, pictures ->         │
+│                  beats_<mid>.json (source time), rebuild without Claude          │
 │    license.py · settings.py · environment.py                                     │
 ├──────────────────────────── media engine ───────────────────────────────────────┤
 │  .claude/skills/bluxstudio-skill/scripts  (the skill: the only place with style rules) │
@@ -109,6 +112,18 @@ Results, with **fix** (placement warnings) and **revise** (free-text feedback, s
 **Fresh edit (one clean footage):** `new_project.py` → transcript → cutout (for the particles and the route behind
 him) → the user marks hook end / body / CTA on the timeline → **fresh** (Claude: SKILL.md steps 3–10: the ad's asset
 folder indexed, keywords, `plan --lib`, `place --lib`, the render) → the ad in `Edited Ads`.
+
+**Edit on the timeline (a remix, by hand, no Claude):** Results → *Edit on the timeline* opens one mix in
+`desktop/src/edit/` (Editor, Stage, Tracks, model): a bin of the product's pictures and the sources' analysis
+lines, a live preview that plays the sources back to back with the pictures animated as `asset_motion.js` does and
+the camel whip at the joins (an approximation: the render is the truth), an inspector, and the tracks (Video:
+the clips with a strip of frames, trimmed by their edges and dragged to reorder; Pictures; Words; Voice). The clips
+live in mixes.json as before. The pictures stay in SOURCE time, in a beats file of the mix's own
+(`beats_<mid>.json`, mixes.json `beats_file`, which `batch.py build` reads instead of the product's plan), so a
+picture stays on its word when a clip is trimmed; `engine/bluxtech_engine/timeline.py` validates what
+`map_beats.py` would keep (inside a carrying clip, 0.20 s in / 0.25 s before its end, one picture at a time) and
+puts a pop on every picture's entry. *Render* = build + check + render under the same file name, the mechanical
+steps of a revision without its Claude stage. "Back to the plan" drops the mix's own file.
 
 ## Security model
 

@@ -3,6 +3,7 @@ import { api, errText, type ProductDetail } from "./api";
 import Analysis from "./Analysis";
 import { tintFor } from "./brand";
 import Build from "./Build";
+import Editor from "./edit/Editor";
 import Pictures from "./Pictures";
 import Proposals from "./Proposals";
 import { Button, ErrorNote, Loading, Segmented, Status, Toolbar } from "./ui";
@@ -14,7 +15,7 @@ const TABS = [
   { id: "build", label: "Results" },
 ];
 
-export default function Product({ slug, tab, openJob }: { slug: string; tab: string; openJob: (id: number) => void }) {
+export default function Product({ slug, tab, mid, openJob }: { slug: string; tab: string; mid?: string; openJob: (id: number) => void }) {
   const [p, setP] = useState<ProductDetail | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const reload = useCallback(() => {
@@ -28,6 +29,8 @@ export default function Product({ slug, tab, openJob }: { slug: string; tab: str
 
   if (err) return <ErrorNote>{err}</ErrorNote>;
   if (!p) return <Loading />;
+  // the timeline editor takes the whole screen: one ad, edited by hand
+  if (tab === "edit" && mid) return <Editor slug={slug} mid={mid} openJob={openJob} />;
   const P = p.product;
   const rendered = p.mixes.filter((m) => m.ad).length;
   const tint = tintFor(slug);
