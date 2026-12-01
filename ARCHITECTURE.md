@@ -113,17 +113,21 @@ Results, with **fix** (placement warnings) and **revise** (free-text feedback, s
 him) → the user marks hook end / body / CTA on the timeline → **fresh** (Claude: SKILL.md steps 3–10: the ad's asset
 folder indexed, keywords, `plan --lib`, `place --lib`, the render) → the ad in `Edited Ads`.
 
-**Edit on the timeline (a remix, by hand, no Claude):** Results → *Edit on the timeline* opens one mix in
-`desktop/src/edit/` (Editor, Stage, Tracks, model): a bin of the product's pictures and the sources' analysis
-lines, a live preview that plays the sources back to back with the pictures animated as `asset_motion.js` does and
-the camel whip at the joins (an approximation: the render is the truth), an inspector, and the tracks (Video:
-the clips with a strip of frames, trimmed by their edges and dragged to reorder; Pictures; Words; Voice). The clips
-live in mixes.json as before. The pictures stay in SOURCE time, in a beats file of the mix's own
-(`beats_<mid>.json`, mixes.json `beats_file`, which `batch.py build` reads instead of the product's plan), so a
-picture stays on its word when a clip is trimmed; `engine/bluxtech_engine/timeline.py` validates what
-`map_beats.py` would keep (inside a carrying clip, 0.20 s in / 0.25 s before its end, one picture at a time) and
-puts a pop on every picture's entry. *Render* = build + check + render under the same file name, the mechanical
-steps of a revision without its Claude stage. "Back to the plan" drops the mix's own file.
+**Edit on the timeline (a remix, by hand, no Claude):** *Edit on the timeline* on an idea (Ideas) or a mix
+(Results) opens it in `desktop/src/edit/` (Editor, Stage, Tracks, model): a bin of the product's pictures and the
+sources' analysis lines, a live preview that plays the sources back to back with the pictures animated as
+`asset_motion.js` does and the camel whip at the joins (an approximation: the render is the truth), an inspector,
+and the tracks (Video: the clips with a strip of frames, trimmed by their edges and dragged to reorder, split at
+the playhead, a marked stretch cut out; Pictures; Words; Voice). The clips live in mixes.json (a mix) or
+proposals.json (an idea) as before. The pictures stay in SOURCE time, in a beats file of the ad's own
+(`beats_<id>.json`: mixes.json `beats_file`, which `batch.py build` reads instead of the product's plan; for an
+idea the file waits in the batch folder and `commit_proposals` carries it into the mix), so a picture stays on its
+word when a clip is trimmed; `engine/bluxtech_engine/timeline.py` validates what `map_beats.py` would keep
+(inside a carrying clip, 0.20 s in / 0.25 s before its end, one picture at a time) and puts a pop on every
+picture's entry. `covered_mixes` reads each mix's own file, so the Build chain plans nothing for an ad whose
+pictures were set by hand. *Render* = build + check + render under the same file name, the mechanical steps of a
+revision without its Claude stage; on an idea, *Build this ad* is the Build screen's chain. "Back to the plan"
+drops the ad's own file.
 
 ## Security model
 

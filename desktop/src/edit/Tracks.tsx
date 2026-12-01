@@ -65,6 +65,7 @@ export function Tracks({
   pps,
   sel,
   magnet,
+  marks,
   scrollRef,
   onSeek,
   onSelect,
@@ -79,6 +80,8 @@ export function Tracks({
   pps: number;
   sel: Sel;
   magnet: boolean;
+  /** the in / out marks of a stretch to cut out, in the ad's time */
+  marks: { in: number | null; out: number | null };
   scrollRef: RefObject<HTMLDivElement | null>;
   onSeek: (r: number) => void;
   onSelect: (s: Sel) => void;
@@ -249,6 +252,18 @@ export function Tracks({
             <div className="pointer-events-none absolute inset-y-0 z-30 -ml-px w-[2px] bg-playhead shadow-[0_0_0_1px_rgb(0_0_0/0.3)]" style={{ left: x(t) }}>
               <div className="absolute -top-px left-1/2 h-0 w-0 -translate-x-1/2 border-x-[6px] border-t-[8px] border-x-transparent border-t-playhead" />
             </div>
+            {/* the stretch marked to cut out */}
+            {marks.in != null && marks.out != null && marks.out > marks.in && <div className="pointer-events-none absolute inset-y-0 z-[6] border-x border-skim/80 bg-skim/15" style={{ left: x(marks.in), width: (marks.out - marks.in) * pps }} />}
+            {marks.in != null && (
+              <div className="pointer-events-none absolute inset-y-0 z-[7] w-px bg-skim" style={{ left: x(marks.in) }}>
+                <span className="tc absolute top-[3px] left-[2px] rounded-[3px] bg-skim px-1 text-[9px] leading-[13px] font-bold text-white">I</span>
+              </div>
+            )}
+            {marks.out != null && (
+              <div className="pointer-events-none absolute inset-y-0 z-[7] w-px bg-skim" style={{ left: x(marks.out) }}>
+                <span className="tc absolute top-[3px] right-[2px] rounded-[3px] bg-skim px-1 text-[9px] leading-[13px] font-bold text-white">O</span>
+              </div>
+            )}
             {lay.tBody > 0 && <div className="pointer-events-none absolute inset-y-0 z-[5] w-px bg-hook/70" style={{ left: x(lay.tBody) }} title="hook → body: the first transition" />}
             {lay.tCta != null && <div className="pointer-events-none absolute inset-y-0 z-[5] w-px bg-cta/70" style={{ left: x(lay.tCta) }} title="body → CTA: the second transition" />}
 

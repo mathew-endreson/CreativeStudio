@@ -92,15 +92,20 @@ def draw_rule(cap, lib, img, plan, where="the notes' `missing`", upload="to the 
 # ------------------------------------------------------------------ C. graphics
 
 def covered_mixes(d, P, M, ids=None):
-    """The mixes whose assets are already planned: the beats file holds a beat inside one of the mix's carrying
-    segments (the body, and a lifted hook), which is what map_beats keeps at build. ids: only these mixes (default
-    every mix of mixes.json)."""
-    beats = [b for b in ((jload(beats_file(d, P)) or {}).get("beats") or []) if isinstance(b, dict)]
+    """The mixes whose assets are already planned: the plan's beats file holds a beat inside one of the mix's
+    carrying segments (the body, and a lifted hook), which is what map_beats keeps at build. A mix with a beats
+    file of its own (its pictures set by hand on the timeline, maybe none on purpose) reads that one and is
+    planned by definition. ids: only these mixes (default every mix of mixes.json)."""
     out = []
     for mid in (list(M) if ids is None else ids):
         m = M.get(mid)
         if not m:
             continue
+        if m.get("beats_file"):
+            out.append(mid)
+            continue
+        src, _ = B.load_beats(d, P, m)
+        beats = [b for b in (src.get("beats") or []) if isinstance(b, dict)]
         for _, s in _carrying(m):
             if any(b.get("src") == s["src"] and float(b.get("in") or 0) >= s["a0"] + IN_PAD - 0.01
                    and float(b.get("out") or 0) <= s["a1"] - OUT_PAD + 0.01 for b in beats):

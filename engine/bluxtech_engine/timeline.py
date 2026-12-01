@@ -34,6 +34,22 @@ def mix(slug, mid):
     return d, P, M
 
 
+def locate(slug, id_):
+    """The ad behind an id: a mix of mixes.json, or, before it is built, a proposal of proposals.json (the Ideas
+    screen) seen the way batch.py would see it. (d, P, M, kind, m); a proposal with pictures set by hand already
+    names its own beats file, which commit_proposals carries into mixes.json."""
+    d, P, M = store.product(slug)
+    if id_ in M:
+        return d, P, M, "mix", M[id_]
+    ad = next((a for a in store.proposals(d)["ads"] if a.get("id") == id_), None)
+    if not ad:
+        raise NotFound(id_)
+    m = {**store.mix_of(ad), "angle": ad.get("angle", "")}
+    if (d / f"beats_{id_}.json").exists():
+        m["beats_file"] = f"beats_{id_}.json"
+    return d, P, M, "proposal", m
+
+
 def segments(m):
     """[{src, a0, a1, off}] with map_beats' frame-snapped offsets, and the ad's length."""
     return MB.timeline({"segments": m["segs"]})
@@ -154,14 +170,13 @@ def source(d, P, k):
 
 
 def payload(slug, mid):
-    d, P, M = mix(slug, mid)
-    m = M[mid]
+    d, P, M, kind, m = locate(slug, mid)
     segs, dur = segments(m)
-    st = B.mix_state(d, P, M, mid)
+    st = B.mix_state(d, P, M, mid) if kind == "mix" else {"ad": False, "ad_path": None, "raw": False, "locked": False}
     proj = config.HF / mid
     build = jload(proj / ".work" / "build.json") or {}
     report = jload(proj / ".work" / "final_report.json") or {}
-    return {"id": mid, "name": m.get("name") or mid, "file_name": m.get("file_name"), "dur": dur,
+    return {"id": mid, "kind": kind, "name": m.get("name") or mid, "file_name": m.get("file_name"), "dur": dur,
             "segs": [{k: s.get(k) for k in ("src", "a0", "a1", "v0", "v1", "text")} for s in m["segs"]],
             "offsets": [s["off"] for s in segs],
             "body": list(m.get("body") or []), "cta": m.get("cta"), "hook_beats": bool(m.get("hook_beats")),
@@ -266,13 +281,24 @@ def check_beats(segs, body, hook_beats, beats):
             raise ValueError(f"two pictures overlap in clip {k + 1}: {prev['lib']} until {prev['out']} s and "
                              f"{nb['lib']} from {nb['in']} s (one picture at a time)")
         last[k] = nb
-    return [nb for _, nb in out]
+    return out
+
+
+def canon(seg, b):
+    """One picture as a comparable tuple: the editor's pictures against what the plan maps into the same clips."""
+    def px(v):
+        return None if v is None else int(round(float(v)))
+    return (int(seg), str(b.get("lib")), b.get("side") or "C", round(float(b["in"]), 3), round(float(b["out"]), 3),
+            tuple(round(float(t), 3) for t in sorted(b.get("keys") or [])),
+            tuple(round(float(t), 3) for t in sorted(b.get("breathe") or [])),
+            tuple(round(float(t), 3) for t in sorted(b.get("shake") or [])),
+            px(b.get("bottom")), px(b.get("size")), px(b.get("x")), bool(b.get("mirror")))
 
 
 def save(slug, mid, body):
-    """The editor's state -> mixes.json (the segments) and beats_<mid>.json (the pictures, source time)."""
-    d, P, M = mix(slug, mid)
-    m = M[mid]
+    """The editor's state -> the segments (mixes.json for a mix, proposals.json for an idea) and beats_<mid>.json
+    (the pictures, source time)."""
+    d, P, M, kind, m = locate(slug, mid)
     segs = []
     for i, s in enumerate(body.get("segs") or []):
         src = str(s.get("src") or "")
@@ -288,37 +314,59 @@ def save(slug, mid, body):
         raise ValueError("body / cta must be clip indices")
     hook_beats = bool(body.get("hook_beats"))
     check_segments(d, P, mid, segs, bidx, cta, hook_beats)
-    beats = check_beats(segs, bidx, hook_beats, body.get("beats") or [])
+    pairs = check_beats(segs, bidx, hook_beats, body.get("beats") or [])
+    beats = [nb for _, nb in pairs]
     for s in segs:
         s["text"] = B.seg_text(d, s["src"], s["a0"], s["a1"])
-    # the mix's own beats file: the pictures as shown, in source time. The sound accents follow the pictures
-    # (prompts/graphics.md: a pop.mp3 on a picture's entry, at most 3 per clip, never on a key word), so the
-    # plan's are not carried over: they belonged to where its pictures were.
-    sfx, per_clip = [], {}
-    for b in beats:
-        seg = next((i for i, s in enumerate(segs) if s["src"] == b["src"] and s["a0"] - 1e-6 <= b["in"] <= s["a1"] + 1e-6), None)
-        n = per_clip.get(seg, 0)
-        if n < 3:
-            sfx.append({"src": b["src"], "file": "pop.mp3", "t": b["in"], "vol": 0.13})
-            per_clip[seg] = n + 1
+    # The pictures follow the plan until the user changes one: when what the editor sends is exactly what the
+    # plan maps into these clips, the ad keeps reading the plan (so Claude's later planning still reaches an idea
+    # that was only cut). Otherwise the ad gets a beats file of its own, in source time, with the pictures as
+    # shown and a pop on each one's entry (prompts/graphics.md: at most 3 per clip, never on a key word; the
+    # plan's pops belonged to where its pictures were).
+    plan = {k: v for k, v in m.items() if k != "beats_file"}
+    plan.update(segs=segs, body=bidx, cta=cta, hook_beats=hook_beats)
+    same = sorted(canon(b["seg"], b) for b in beats_of(d, P, plan)) == sorted(canon(k, nb) for k, nb in pairs)
     name = f"beats_{mid}.json"
-    jdump(d / name, {"_note": f"{mid}: pictures set by hand on the timeline (source time, like "
-                              f"beats_{P['slug']}_src.json). batch.py build reads this file for this mix.",
-                     "beats": beats, "sfx": sfx})
+    if same:
+        if (d / name).exists():
+            (d / name).unlink()
+    else:
+        sfx, per_clip = [], {}
+        for k, nb in pairs:
+            n = per_clip.get(k, 0)
+            if n < 3:
+                sfx.append({"src": nb["src"], "file": "pop.mp3", "t": nb["in"], "vol": 0.13})
+                per_clip[k] = n + 1
+        jdump(d / name, {"_note": f"{mid}: pictures set by hand on the timeline (source time, like "
+                                  f"beats_{P['slug']}_src.json). batch.py build reads this file for this ad.",
+                         "beats": beats, "sfx": sfx})
+    if kind == "proposal":
+        # the idea keeps its clips in proposals.json (as the Ideas screen's segment editor does); its beats file,
+        # when it has one, waits beside it and comes along when the idea is built (commit_proposals)
+        store.patch_proposal(slug, mid, {"segs": [{**s, "note": ""} for s in segs], "body": bidx, "cta": cta,
+                                         "hook_beats": hook_beats})
+        return payload(slug, mid)
     with store._lock:
         d, P, M = mix(slug, mid)
-        M[mid].update(segs=segs, body=bidx, cta=cta, hook_beats=hook_beats, beats_file=name,
+        M[mid].update(segs=segs, body=bidx, cta=cta, hook_beats=hook_beats,
                       edited_at=time.strftime("%Y-%m-%dT%H:%M:%S"))
+        if same:
+            M[mid].pop("beats_file", None)
+        else:
+            M[mid]["beats_file"] = name
         jdump(d / "mixes.json", M)
     return payload(slug, mid)
 
 
 def reset_pictures(slug, mid):
-    """Back to the plan: the mix reads the product's beats file again; its own file goes."""
-    with store._lock:
-        d, P, M = mix(slug, mid)
-        own = M[mid].pop("beats_file", None)
-        jdump(d / "mixes.json", M)
+    """Back to the plan: the ad reads the product's beats file again; its own file goes."""
+    d, P, M, kind, m = locate(slug, mid)
+    own = m.get("beats_file")
+    if kind == "mix":
+        with store._lock:
+            d, P, M = mix(slug, mid)
+            own = M[mid].pop("beats_file", None)
+            jdump(d / "mixes.json", M)
     if own and Path(own).name == own and (d / own).exists():
         (d / own).unlink()
     return payload(slug, mid)

@@ -273,6 +273,54 @@ export function splitSeg(doc: Doc, r: number): Doc | null {
   return normalizeBeats({ ...doc, segs, beats });
 }
 
+/** Take the stretch a..b of the ad out (the CapCut cut: mark in, mark out, remove). Clips inside it go, clips
+ *  it crosses are trimmed, a clip it sits in is cut in two; the pictures keep their clips or go with the stretch.
+ *  null when nothing would change. */
+export function removeRange(doc: Doc, a: number, b: number): Doc | null {
+  const lay = layoutOf(doc);
+  a = Math.max(0, a);
+  b = Math.min(lay.dur, b);
+  if (b - a < F - 1e-6) return null;
+  const segs: Seg[] = [];
+  const cut = new Map<string, { sa: number; sb: number; head: string | null; tail: string | null }>();
+  for (const it of lay.items) {
+    const s = it.seg;
+    const end = it.off + it.len;
+    if (b <= it.off + 1e-6 || a >= end - 1e-6) {
+      segs.push(s);
+      continue;
+    }
+    const sa = snapF(fromRemix(it, Math.max(a, it.off)));
+    const sb = snapF(fromRemix(it, Math.min(b, end)));
+    const head = sa - it.a0 >= F - 1e-6;
+    const tail = it.a1 - sb >= F - 1e-6;
+    if (head && tail) {
+      const bUid = uid("s");
+      segs.push({ ...s, a1: sa, v1: s.v1 != null && s.v1 <= sa ? s.v1 : null, role: s.role === "cta" ? "body" : s.role, pics: s.role === "cta" ? false : s.pics });
+      segs.push({ ...s, uid: bUid, a0: sb, v0: s.v0 != null && s.v0 >= sb ? s.v0 : null, pics: s.role === "hook" ? false : s.pics });
+      cut.set(s.uid, { sa, sb, head: s.uid, tail: bUid });
+    } else if (head) {
+      segs.push({ ...s, a1: sa, v1: s.v1 != null && s.v1 <= sa ? s.v1 : null });
+      cut.set(s.uid, { sa, sb, head: s.uid, tail: null });
+    } else if (tail) {
+      segs.push({ ...s, a0: sb, v0: s.v0 != null && s.v0 >= sb ? s.v0 : null });
+      cut.set(s.uid, { sa, sb, head: null, tail: s.uid });
+    } else cut.set(s.uid, { sa, sb, head: null, tail: null });
+  }
+  const beats: Beat[] = [];
+  for (const bt of doc.beats) {
+    const c = cut.get(bt.seg);
+    if (!c) {
+      beats.push(bt);
+      continue;
+    }
+    if (bt.in < c.sa && c.head) beats.push({ ...bt, seg: c.head });
+    else if (bt.in >= c.sb && c.tail) beats.push({ ...bt, seg: c.tail });
+  }
+  if (segs.length && segs[0].role !== "hook") segs[0] = { ...segs[0], role: "hook", pics: false };
+  return normalizeBeats(fixHooks({ segs, beats }));
+}
+
 export function deleteSeg(doc: Doc, segUid: string): Doc {
   const segs = doc.segs.filter((s) => s.uid !== segUid);
   if (segs.length && segs[0].role !== "hook") segs[0] = { ...segs[0], role: "hook", pics: false };

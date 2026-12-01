@@ -211,7 +211,12 @@ function AdCard({ slug, ad, labels, onChange }: { slug: string; ad: Proposal; la
           Details
         </Button>
         {!rejected && (
-          <Button small variant="ghost" icon="scissors" onClick={() => setEditing(true)}>
+          <Button small variant="ghost" icon="edit" onClick={() => (location.hash = `#/p/${slug}/edit/${ad.id}`)} title="Cut, trim and place the pictures by hand on a timeline, then build this ad">
+            Edit on the timeline
+          </Button>
+        )}
+        {!rejected && (
+          <Button small variant="ghost" icon="scissors" onClick={() => setEditing(true)} title="The segments as numbers, with the sound and the frames around each cut">
             Edit segments
           </Button>
         )}

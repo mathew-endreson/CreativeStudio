@@ -280,6 +280,9 @@ def commit_proposals(slug, ids):
                            "segs": [{k: s.get(k) for k in ("src", "a0", "a1", "v0", "v1", "text")} for s in ad["segs"]],
                            "body": ad["body"], "cta": ad.get("cta"), "hook_beats": bool(ad.get("hook_beats")),
                            "angle": ad.get("angle", ""), "from_proposal": True}
+            if (d / f"beats_{ad['id']}.json").exists():
+                # pictures set by hand on the Ideas screen's timeline: the build reads them, Claude plans nothing
+                M[ad["id"]]["beats_file"] = f"beats_{ad['id']}.json"
         ad["status"], ad["picked"] = "accepted", True
         done.append(ad["id"])
     if not done:

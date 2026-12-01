@@ -410,6 +410,8 @@ export type TLLayout = { box: number; bottom: number; side_cx: Record<string, nu
 export type TLState = { built: boolean; ad: boolean; ad_path: string | null; raw: boolean; locked: boolean; built_at: string | null; rendered_at: string | null; warnings: string[] };
 export type TimelineData = {
   id: string;
+  /** a mix of mixes.json, or an idea of the Ideas screen that is not built yet */
+  kind: "mix" | "proposal";
   name: string;
   file_name: string | null;
   dur: number;

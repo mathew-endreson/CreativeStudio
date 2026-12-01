@@ -55,17 +55,21 @@ asset matcher read real Darija. A project's analysis waits for the correction; a
 
 ## Edit on the timeline (no Claude)
 
-Results → **Edit on the timeline** opens one ad in a CapCut-style editor: the clips on a Video track (a strip of
-frames each; drag an edge to trim, drag a clip to reorder it, S splits it at the playhead), the pictures on their
-own track (drag to move, drag an edge to trim, click a picture in the bin to add it at the playhead, or drop it on
-the track), the words he says and the voice underneath, and a live preview that plays the sources back to back with
-the pictures animated as the ad animates them. Snapping lands edges on words, silences and cuts; Ctrl+Z undoes.
+**Edit on the timeline**, on an idea (Ideas tab, before it is built) or on a finished ad (Results tab), opens it
+in a CapCut-style editor: the clips on a Video track (a strip of frames each; drag an edge to trim, drag a clip to
+reorder it, S splits it at the playhead), the pictures on their own track (drag to move, drag an edge to trim,
+click a picture in the bin to add it at the playhead, or drop it on the track), the words he says and the voice
+underneath, and a live preview that plays the sources back to back with the pictures animated as the ad animates
+them. To take a piece out, mark it: I at its start, O at its end, **Cut out**, and the rest closes up. Snapping
+lands edges on words, silences and cuts; Ctrl+Z undoes.
 The inspector sets a clip's role (hook / body / CTA), its exact times and picture holds, and a picture's side,
 size, bottom edge, mirror and key moments (pop / swell / shudder); the picture can also be dragged in the preview.
-**Save** writes the clips to `mixes.json` and the pictures to the mix's own `beats_<mid>.json` (source time, so
-they follow their words when a clip is trimmed); **Render** then builds, checks and renders the ad again under the
-same file name: ffmpeg and HyperFrames only, no Claude run, no tokens. "Back to the plan" returns the pictures to
-Claude's plan. The preview is an approximation (no picture holds, no light sweep, no sound): the render is the truth.
+**Save** writes the clips to `mixes.json` (or back to the idea in `proposals.json`) and the pictures to the ad's
+own `beats_<id>.json` (source time, so they follow their words when a clip is trimmed); **Render** then builds,
+checks and renders the ad again under the same file name, and on an idea **Build this ad** runs the Build chain,
+where Claude plans pictures only for an ad that has none set by hand: ffmpeg and HyperFrames otherwise, no tokens.
+"Back to the plan" returns the pictures to Claude's plan. The preview is an approximation (no picture holds, no
+light sweep, no sound): the render is the truth.
 
 ## The two Claude runners (Settings)
 

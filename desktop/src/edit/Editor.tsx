@@ -3,7 +3,7 @@
 // tracks below. Save writes the clips to mixes.json and the pictures to the mix's own beats file; Render builds
 // and renders the ad again under the same file name (the mechanical steps only).
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { api, errText, fmt, type Job, type TimelineData, type TLPicture, type TLSource } from "../api";
+import { api, errText, fmt, type Job, type Settings, type TimelineData, type TLPicture, type TLSource } from "../api";
 import { Icon } from "../icons";
 import { ActiveJobs, isActive, useJobs, useOnJobEnd } from "../Jobs";
 import { Button, cx, dirOf, ErrorNote, field, Glass, IconButton, Label, Loading, Segmented, Status, tc, Toggle, Toolbar } from "../ui";
@@ -21,6 +21,7 @@ import {
   patchSeg,
   problems,
   r3,
+  removeRange,
   setRole,
   snapF,
   splitSeg,
@@ -354,7 +355,8 @@ function AdInspector({ doc, lay, data, issues }: { doc: Doc; lay: Layout; data: 
       <div className="mt-3 space-y-1.5 text-ink-3">
         <div>{data.own_beats ? "The pictures of this ad are yours: set by hand here." : `The pictures follow Claude's plan (${data.plan_file}) until you change one.`}</div>
         <div>Click a clip or a picture to edit it. Drag edges to trim, drag a clip to reorder it, drag a picture to move it in time, and drag it in the preview to place it.</div>
-        <div className="text-ink-4">Space play · ← → one frame (Shift: ten) · S split at the playhead · Delete remove · Ctrl+Z undo · Ctrl+S save · Ctrl+wheel zoom</div>
+        <div>To take a piece out: put the playhead where it starts and press I, where it ends and press O, then Cut out. The rest closes up.</div>
+        <div className="text-ink-4">Space play · ← → one frame (Shift: ten) · S split at the playhead · I / O mark, Shift+X cut out, X clear · Delete remove · Ctrl+Z undo · Ctrl+S save · Ctrl+wheel zoom</div>
       </div>
     </div>
   );
@@ -376,10 +378,14 @@ export default function Editor({ slug, mid, openJob }: { slug: string; mid: stri
   const [bin, setBin] = useState<"pictures" | "clips">("pictures");
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState<"save" | "render" | null>(null);
+  /** the stretch marked to cut out (I / O), in the ad's time */
+  const [marks, setMarks] = useState<{ in: number | null; out: number | null }>({ in: null, out: null });
+  const [settings, setSettings] = useState<Settings | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const fitted = useRef(false);
   const jobs = useJobs(slug);
-  const mine = useMemo(() => jobs.filter((j: Job) => isActive(j) && (j.title ?? "").includes(mid)), [jobs, mid]);
+  // this ad's jobs, and the steps that come before its build (the pictures indexed, the assets planned)
+  const mine = useMemo(() => jobs.filter((j: Job) => isActive(j) && ((j.title ?? "").includes(mid) || j.kind === "pictures" || j.kind === "graphics")), [jobs, mid]);
   const lay = useMemo(() => (doc ? layoutOf(doc) : EMPTY_LAYOUT), [doc]);
   const player = usePlayer(lay);
   const { t, seek } = player;
@@ -403,6 +409,7 @@ export default function Editor({ slug, mid, openJob }: { slug: string; mid: stri
   );
   useEffect(() => {
     load(false);
+    api.settings().then(setSettings).catch(() => {});
   }, [load]);
   useOnJobEnd(jobs, () => load(true));
 
@@ -497,6 +504,22 @@ export default function Editor({ slug, mid, openJob }: { slug: string; mid: stri
     [edit],
   );
 
+  const markIn = useCallback(() => setMarks((m) => ({ in: snapF(t), out: m.out != null && m.out <= snapF(t) ? null : m.out })), [t]);
+  const markOut = useCallback(() => setMarks((m) => ({ in: m.in != null && m.in >= snapF(t) ? null : m.in, out: snapF(t) })), [t]);
+  const clearMarks = useCallback(() => setMarks({ in: null, out: null }), []);
+  const canCut = marks.in != null && marks.out != null && marks.out - marks.in >= F;
+  /** the CapCut cut: everything between the marks goes, the rest closes up */
+  const cutOut = useCallback(() => {
+    const d = docRef.current;
+    if (!d || marks.in == null || marks.out == null || marks.out - marks.in < F) return;
+    const next = removeRange(d, marks.in, marks.out);
+    if (!next) return;
+    edit(next);
+    setSel(null);
+    setMarks({ in: null, out: null });
+    seek(marks.in);
+  }, [marks, edit, seek]);
+
   const issues = useMemo(() => (doc && data ? problems(doc, data.sources) : []), [doc, data]);
   const dirty = !!doc && JSON.stringify(toServer(doc)) !== saved.current;
 
@@ -534,6 +557,20 @@ export default function Editor({ slug, mid, openJob }: { slug: string; mid: stri
       setBusy(null);
     }
   }, [save, slug, mid, load]);
+  /** An idea becomes an ad: the Build screen's chain (pictures indexed, assets planned only when none are set by
+   *  hand, build, check, render when Settings say so). */
+  const buildIdea = useCallback(async () => {
+    if (!(await save())) return;
+    setBusy("render");
+    try {
+      const r = await api.build(slug, [mid], settings?.auto_render ?? false, false, false);
+      if (r.jobs[0]) load(true);
+    } catch (e) {
+      setErr(errText(e));
+    } finally {
+      setBusy(null);
+    }
+  }, [save, slug, mid, settings, load]);
   const reset = useCallback(() => {
     if (!confirm("Put the pictures of this ad back to the plan? Your picture changes on this ad are dropped; the clips stay.")) return;
     api
@@ -541,10 +578,11 @@ export default function Editor({ slug, mid, openJob }: { slug: string; mid: stri
       .then(() => load(false))
       .catch((e) => setErr(errText(e)));
   }, [slug, mid, load]);
+  const isIdea = data?.kind === "proposal";
   const back = useCallback(() => {
     if (dirty && !confirm("Leave without saving? Your changes on this ad are lost.")) return;
-    location.hash = `#/p/${slug}/build`;
-  }, [dirty, slug]);
+    location.hash = `#/p/${slug}/${isIdea ? "possible" : "build"}`;
+  }, [dirty, slug, isIdea]);
 
   // zoom, keeping the time under the pointer (or the playhead) where it is
   const zoom = useCallback(
@@ -596,8 +634,8 @@ export default function Editor({ slug, mid, openJob }: { slug: string; mid: stri
   }, [lay]);
 
   // keys
-  const actions = useRef({ undo, redo, del, split, save, player });
-  actions.current = { undo, redo, del, split, save, player };
+  const actions = useRef({ undo, redo, del, split, save, player, markIn, markOut, clearMarks, cutOut });
+  actions.current = { undo, redo, del, split, save, player, markIn, markOut, clearMarks, cutOut };
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
       if (typing(e.target) || e.defaultPrevented) return;
@@ -625,6 +663,15 @@ export default function Editor({ slug, mid, openJob }: { slug: string; mid: stri
       } else if (e.key.toLowerCase() === "s") {
         e.preventDefault();
         a.split();
+      } else if (e.key.toLowerCase() === "i") {
+        e.preventDefault();
+        a.markIn();
+      } else if (e.key.toLowerCase() === "o") {
+        e.preventDefault();
+        a.markOut();
+      } else if (e.key.toLowerCase() === "x") {
+        e.preventDefault();
+        e.shiftKey ? a.cutOut() : a.clearMarks();
       } else if (e.key === "Home") {
         e.preventDefault();
         a.player.seek(0);
@@ -658,7 +705,7 @@ export default function Editor({ slug, mid, openJob }: { slug: string; mid: stri
           <div className="num mt-0.5 flex flex-wrap items-center gap-x-3 text-[12px] text-ink-3">
             <span className="font-mono">{mid}</span>
             <span>{lay.dur.toFixed(1)} s</span>
-            <Status tone={st.ad ? "ok" : st.built ? "info" : "neutral"}>{st.ad ? `rendered ${st.rendered_at?.replace("T", " ") ?? ""}` : st.built ? "built, not rendered" : "not built yet"}</Status>
+            <Status tone={st.ad ? "ok" : st.built ? "info" : "neutral"}>{isIdea ? "idea, not built yet" : st.ad ? `rendered ${st.rendered_at?.replace("T", " ") ?? ""}` : st.built ? "built, not rendered" : "not built yet"}</Status>
             {dirty && <Status tone="warn">unsaved</Status>}
             {issues.length > 0 && (
               <Status tone="bad" title={issues.join("\n")}>
@@ -683,9 +730,15 @@ export default function Editor({ slug, mid, openJob }: { slug: string; mid: stri
         <Button icon="check" onClick={save} disabled={!dirty || working} title="Save the clips and pictures (Ctrl+S): nothing is rendered">
           {busy === "save" ? "Saving…" : "Save"}
         </Button>
-        <Button variant="primary" icon="render" onClick={render} disabled={working || issues.length > 0} title="Save, then build and render this ad again under the same file name">
-          {busy === "render" ? "Starting…" : mine.length ? "Rendering…" : "Render"}
-        </Button>
+        {isIdea ? (
+          <Button variant="primary" icon="render" onClick={buildIdea} disabled={working || issues.length > 0} title={`Save, then build this ad from these clips${settings?.auto_render ? " and render it" : ""}. Claude plans the pictures only when you set none.`}>
+            {busy === "render" ? "Starting…" : mine.length ? "Building…" : settings?.auto_render ? "Build and render" : "Build this ad"}
+          </Button>
+        ) : (
+          <Button variant="primary" icon="render" onClick={render} disabled={working || issues.length > 0} title="Save, then build and render this ad again under the same file name">
+            {busy === "render" ? "Starting…" : mine.length ? "Rendering…" : "Render"}
+          </Button>
+        )}
       </Toolbar>
       {err && (
         <div className="mb-[10px]">
@@ -765,12 +818,27 @@ export default function Editor({ slug, mid, openJob }: { slug: string; mid: stri
             <Button small variant="ghost" icon="trash" onClick={del} disabled={!sel} title="Remove the selected clip or picture (Delete)">
               Remove
             </Button>
+            <span className="mx-1 h-4 w-px bg-line-strong" />
+            <Button small variant="ghost" onClick={markIn} title="Mark the start of a stretch to cut out, at the playhead (I)">
+              Mark in
+            </Button>
+            <Button small variant="ghost" onClick={markOut} title="Mark the end of the stretch, at the playhead (O)">
+              Mark out
+            </Button>
+            <Button small variant={canCut ? "default" : "ghost"} icon="scissors" onClick={cutOut} disabled={!canCut} title="Take out everything between the marks; the rest closes up (Shift+X)">
+              Cut out
+            </Button>
+            {(marks.in != null || marks.out != null) && (
+              <button type="button" className="tc text-[11.5px] text-skim hover:text-ink" onClick={clearMarks} title="Clear the marks (X)">
+                {marks.in != null ? tc(marks.in) : "…"} → {marks.out != null ? tc(marks.out) : "…"} ✕
+              </button>
+            )}
           </div>
           <div className="tc text-[11.5px] text-ink-3">
             {tc(t)} / {tc(lay.dur)}
           </div>
         </div>
-        <Tracks slug={slug} doc={doc} lay={lay} data={data} t={t} pps={pps} sel={sel} magnet={magnet} scrollRef={scrollRef} onSeek={seek} onSelect={select} onChange={change} onDropPicture={(lib, r) => addPicture(data.pictures.find((p) => p.id === lib) ?? { id: lib, file: "", url: "", w0: null, h0: null, problem: "", tagged: false, motion: "", keywords: {} }, r)} />
+        <Tracks slug={slug} doc={doc} lay={lay} data={data} t={t} pps={pps} sel={sel} magnet={magnet} marks={marks} scrollRef={scrollRef} onSeek={seek} onSelect={select} onChange={change} onDropPicture={(lib, r) => addPicture(data.pictures.find((p) => p.id === lib) ?? { id: lib, file: "", url: "", w0: null, h0: null, problem: "", tagged: false, motion: "", keywords: {} }, r)} />
       </div>
     </div>
   );
