@@ -1,7 +1,7 @@
 What is new in this version:
 
-- A new name and a new look: BluxTech Studio is now CreativeStudio, with a dark glass workspace, a floating sidebar and the app's own window controls.
-- You stay signed in: the app no longer asks for your password at every start.
-- Projects show real frames of your footage, and each project has a Pictures tab for its own pictures.
-- Settings are written for customers: Claude, GPT image generation, production, performance, the asset library, projects and the application.
-- The app keeps itself up to date: it checks for a new version at startup and you decide when to install it. An install never cuts a running task short.
+- Edit an ad by hand on the timeline, like in CapCut: trim and reorder the clips, move, add or remove the pictures, drag them into place in the preview, and render the ad again. No Claude run, no tokens.
+- Claude runs cost much less: every step starts clean, and the pictures are planned only for the ads that have none yet.
+- Your own brand on every PC: Settings → Brand picks the colours GPT draws the pictures in, and the house orange is one click away.
+- The Library screen takes your own pictures: upload them, and the app cuts them out and indexes them.
+- You stay signed in, and the app keeps itself up to date: it checks for a new version at startup and you decide when to install it.
