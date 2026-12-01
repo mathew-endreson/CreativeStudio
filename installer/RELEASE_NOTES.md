@@ -1,6 +1,6 @@
 What is new in this version:
 
-- Edit an ad by hand on the timeline, like in CapCut: trim and reorder the clips, move, add or remove the pictures, drag them into place in the preview, and render the ad again. No Claude run, no tokens.
+- Edit an ad by hand on the timeline, like in CapCut, on an idea before it is built or on a finished ad: trim and reorder the clips, mark a piece and cut it out, move, add or remove the pictures, drag them into place in the preview, and build or render again. No Claude run, no tokens.
 - Claude runs cost much less: every step starts clean, and the pictures are planned only for the ads that have none yet.
 - Your own brand on every PC: Settings → Brand picks the colours GPT draws the pictures in, and the house orange is one click away.
 - The Library screen takes your own pictures: upload them, and the app cuts them out and indexes them.
