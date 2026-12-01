@@ -430,9 +430,10 @@ export const api = {
   proposals: (slug: string) => req<ProposalList>(`/api/products/${slug}/proposals`),
   propose: (slug: string, count: number, note: string) => req<{ jobs: Job[] }>(`/api/products/${slug}/propose`, json("POST", { count, note })),
   patchProposal: (slug: string, id: string, patch: Record<string, unknown>) => req<Proposal>(`/api/products/${slug}/proposals/${id}`, json("PATCH", patch)),
-  /** draw_missing: GPT may draw the ideas no picture shows (up to the GPT cap); otherwise they are only listed. */
-  build: (slug: string, ids: string[], render: boolean, draw_missing = false) =>
-    req<{ mixes: string[]; jobs: Job[] }>(`/api/products/${slug}/build`, json("POST", { ids, render, draw_missing })),
+  /** draw_missing: GPT may draw the ideas no picture shows (up to the GPT cap); otherwise they are only listed.
+   *  force: plan the assets of every picked mix again; otherwise only the mixes with no beats yet are planned. */
+  build: (slug: string, ids: string[], render: boolean, draw_missing = false, force = false) =>
+    req<{ mixes: string[]; jobs: Job[] }>(`/api/products/${slug}/build`, json("POST", { ids, render, draw_missing, force })),
   pictures: (slug: string) => req<ProductPictures>(`/api/products/${slug}/pictures`),
   /** More pictures (prepared and indexed by a job), asset_bottom, or `reindex` after files were dropped into the folder. */
   addPictures: (slug: string, body: { files?: NewPicture[]; asset_bottom?: number | null; clear_asset_bottom?: boolean; reindex?: boolean }) =>

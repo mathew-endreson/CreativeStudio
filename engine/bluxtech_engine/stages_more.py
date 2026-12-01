@@ -91,8 +91,36 @@ def draw_rule(cap, lib, img, plan, where="the notes' `missing`", upload="to the 
 
 # ------------------------------------------------------------------ C. graphics
 
+def covered_mixes(d, P, M, ids=None):
+    """The mixes whose assets are already planned: the beats file holds a beat inside one of the mix's carrying
+    segments (the body, and a lifted hook), which is what map_beats keeps at build. ids: only these mixes (default
+    every mix of mixes.json)."""
+    beats = [b for b in ((jload(beats_file(d, P)) or {}).get("beats") or []) if isinstance(b, dict)]
+    out = []
+    for mid in (list(M) if ids is None else ids):
+        m = M.get(mid)
+        if not m:
+            continue
+        for _, s in _carrying(m):
+            if any(b.get("src") == s["src"] and float(b.get("in") or 0) >= s["a0"] + IN_PAD - 0.01
+                   and float(b.get("out") or 0) <= s["a1"] - OUT_PAD + 0.01 for b in beats):
+                out.append(mid)
+                break
+    return out
+
+
+def uncovered_mixes(d, P, M, ids=None):
+    """The mixes a graphics run still has to plan (the others keep the beats they have, unless the run is forced).
+    "Plan the assets of 21 mixes" ran twice for $27 in Nov 2026 with nothing new to plan: this is what stops that."""
+    done = set(covered_mixes(d, P, M, ids))
+    return [mid for mid in (list(M) if ids is None else ids) if mid in M and mid not in done]
+
+
 def graphics_context(d, P, args):
     M = jload(Path(d) / "mixes.json", {}) or {}
+    ids = [i for i in (args.get("ids") or []) if i in M]
+    if not ids:                                             # no explicit list: every mix that still has no beats
+        ids = list(M) if args.get("force") else uncovered_mixes(d, P, M)
     bf = beats_file(d, P)
     existing = jload(bf)
     lc = library_context(d, P)
@@ -104,7 +132,7 @@ def graphics_context(d, P, args):
         state = f"`{store.rel(bf)}` does not exist yet"
     src = store.rel(d)
     return {"src": src, "name": P.get("name") or P["slug"], "name_ar": P.get("name_ar") or "",
-            "ids": ", ".join(args.get("ids") or []), "mixes": mix_rows(d, P, M, args.get("ids") or []),
+            "ids": ", ".join(ids), "mixes": mix_rows(d, P, M, ids),
             "sources": source_rows(d, P), "beats_state": state, **lc,
             "draw_rule": draw_rule(draw_cap(args, P), lc["lib"], lc["img"], f"{src}/work/illus_<k>.json"),
             "look": f"{src}/work/look", "output": store.rel(bf), "notes_out": f"{src}/work/graphics_notes.json",
@@ -361,21 +389,22 @@ def fresh_finish(proj, P, M, r: SM.FreshResult, args):
 
 
 def register(STAGES):
+    # own_session: a fresh Claude session per job, not the product's shared one (see the note on STAGES in stages.py)
     STAGES["graphics"] = Stage(
         name="graphics", title="Plan the assets",
         output=lambda d, args: beats_file(d, store.product(Path(d).name[:-4])[1]),
         context=graphics_context, validate=beats_validate, schema=SM.BeatsFile,
-        allowed=FILES + PY + FF)
+        allowed=FILES + PY + FF, own_session=True)
     STAGES["fix"] = Stage(
         name="fix", title="Fix a mix",
         output=lambda d, args: beats_file(d, store.product(Path(d).name[:-4])[1]),
         context=fix_context, validate=fix_validate, schema=SM.BeatsFile,
-        allowed=FILES + PY + FF + HYPER)
+        allowed=FILES + PY + FF + HYPER, own_session=True)
     STAGES["revise"] = Stage(
         name="revise", title="Revise an ad",
         output=lambda d, args: config.HF / args["id"] / ".work" / "revision.json",
         context=revise_context, validate=revise_validate, schema=SM.Revision,
-        allowed=FILES + PY + FF + HYPER, before=clear_revision)
+        allowed=FILES + PY + FF + HYPER, before=clear_revision, own_session=True)
     STAGES["fresh"] = Stage(
         name="fresh", title="Fresh edit",
         output=lambda proj, args: Path(proj) / ".work" / "fresh_result.json",

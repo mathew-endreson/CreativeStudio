@@ -257,11 +257,16 @@ STAGES = {
         output=lambda d, args: Path(d) / "analysis.json",
         context=amend_context, validate=analyze_validate, schema=schemas.Analysis,
         allowed=FILES + PY + FF),
+    # propose, graphics, fix and revise run in a session of their own (own_session): the product's shared session
+    # carries analyze's whole history (hundreds of messages, up to 83 contact sheets and frame strips), which made
+    # every later turn 300k-440k tokens instead of 20k-80k and cost 5-15x more per token (Nov 2026 logs: "plan the
+    # assets of 1 mix" $9.74, "propose 3 ads" $17.96). analyze and amend keep the shared session: amend edits what
+    # analyze looked at. Each prompt names the files its stage reads, so a fresh session has what it needs.
     "propose": Stage(
         name="propose", title="Propose ads",
         output=lambda d, args: Path(d) / "work" / "proposed.json",
         context=propose_context, validate=propose_validate, schema=schemas.Proposed,
-        allowed=FILES + PY + FF, before=clear_staging, finish=propose_finish),
+        allowed=FILES + PY + FF, before=clear_staging, finish=propose_finish, own_session=True),
 }
 
 

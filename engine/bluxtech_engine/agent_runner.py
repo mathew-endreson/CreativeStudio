@@ -123,9 +123,12 @@ def one_run(ctx, stage, prompt, sid, resume, add_dirs):
            "duration_ms": r.duration_ms, "cost_usd": r.total_cost_usd, "model": state["model"], "is_error": bool(r.is_error),
            "usage": {k: usage.get(k) for k in USAGE_KEYS}, "five_hour_utilization": None, "runner": "sdk",
            "denied": [one_line(x, 300) for x in (r.permission_denials or [])], "subtype": r.subtype}
+    tokens_in = sum(v or 0 for k, v in run["usage"].items() if k != "output_tokens")
+    run["ctx_per_turn"] = round(tokens_in / run["turns"]) if run.get("turns") else None     # see claude_runner
     ctx.log("usage", f"{run['turns']} turns, {round((run['duration_ms'] or 0) / 1000)} s, "
-                     f"in {sum(v or 0 for k, v in run['usage'].items() if k != 'output_tokens'):,} tok, "
-                     f"out {run['usage']['output_tokens'] or 0:,} tok, ${run['cost_usd'] or 0:.2f} (API key)")
+                     f"in {tokens_in:,} tok, out {run['usage']['output_tokens'] or 0:,} tok, "
+                     f"${run['cost_usd'] or 0:.2f} (API key)"
+                     + (f", ctx ~{round(run['ctx_per_turn'] / 1000)}k per turn" if run["ctx_per_turn"] else ""))
     for x in run["denied"]:
         ctx.log("error", f"tool call refused (not on this stage's list): {x}")
     if r.subtype in ("error_max_turns", "error_max_budget_usd"):

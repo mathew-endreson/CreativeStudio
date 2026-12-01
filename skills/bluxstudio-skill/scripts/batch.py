@@ -443,18 +443,20 @@ def cmd_scan(a):
                          for f in range(i, j + 1) if cut[f]]
         db, thr, sil = silences(path)
         titles = TS.scan_titles(path, kinds)
-        cols = 10
+        # 1 fps contact sheet, 10 tiles a row, 1280 px wide (128x228 tiles). It was 1800 px (180x320 tiles) until
+        # Nov 30 2026: about 3,700 tokens a sheet when Claude reads it, and analyze reads one per source.
+        cols, tile_w, tile_h = 10, 128, 228
         sheet = D / "work" / f"sheet_{k}.jpg"
         secs = max(1, int(np.ceil(n / F)))
         subprocess.run(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", str(path), "-vf",
-                        f"fps=1,scale=180:320,tile={cols}x{int(np.ceil(secs / cols))}", "-frames:v", "1", "-q:v", "3",
-                        str(sheet)], check=True)
+                        f"fps=1,scale={tile_w}:{tile_h},tile={cols}x{int(np.ceil(secs / cols))}", "-frames:v", "1",
+                        "-q:v", "3", str(sheet)], check=True)
         res = {"key": k, "file": path.name, "fps": F, "frames": n, "duration": tt(n), "median_luma": round(med, 1),
                "hook_window": HOOK_WINDOW,
                "flashes": flashes, "cuts": cuts,
                "black": [{"f0": int(i), "f1": int(j), "t0": tt(i), "t1": tt(j + 1)} for i, j in runs_of(black)],
                "silences": sil, "silence_thr_db": thr, "titles": titles,
-               "sheet": {"file": f"work/{sheet.name}", "fps": 1, "cols": cols, "tile": [180, 320], "count": secs},
+               "sheet": {"file": f"work/{sheet.name}", "fps": 1, "cols": cols, "tile": [tile_w, tile_h], "count": secs},
                "curves": f"work/{curves.name}"}
         jdump(out, res)
         # the per-frame numbers, for a waveform or a closer look at one frame: not for reading whole

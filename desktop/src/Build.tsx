@@ -214,6 +214,7 @@ export default function Build({ p, reload, openJob }: { p: ProductDetail; reload
   const [settings, setSettings] = useState<Settings | null>(null);
   const [render, setRender] = useState<boolean | null>(null);
   const [draw, setDraw] = useState(false);
+  const [force, setForce] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const jobs = useJobs(slug);
   const load = useCallback(() => {
@@ -275,7 +276,10 @@ export default function Build({ p, reload, openJob }: { p: ProductDetail; reload
           <label className="flex items-center gap-2 text-[13px]" title={`Off: ideas with no picture are listed for you to upload. On: the drawing tool makes up to ${settings?.gpt_cap ?? 3} of them this run.`}>
             <input type="checkbox" checked={draw} onChange={(e) => setDraw(e.target.checked)} /> Draw missing pictures
           </label>
-          <Button variant="primary" disabled={picked.length === 0} onClick={() => act(api.build(slug, picked.map((a) => a.id), doRender, draw))}>
+          <label className="flex items-center gap-2 text-[13px]" title="Off: a mix whose pictures are already planned is built as it is, and Claude only plans the others. On: Claude plans every picked mix again.">
+            <input type="checkbox" checked={force} onChange={(e) => setForce(e.target.checked)} /> Plan every mix again
+          </label>
+          <Button variant="primary" disabled={picked.length === 0} onClick={() => act(api.build(slug, picked.map((a) => a.id), doRender, draw, force))}>
             Build {picked.length || ""} ad{picked.length === 1 ? "" : "s"}
           </Button>
         </div>

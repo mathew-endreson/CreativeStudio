@@ -131,9 +131,14 @@ def one_run_cli(ctx, stage, prompt, sid, resume, add_dirs):
                                            "cache_read_input_tokens")},
            "five_hour_utilization": state.get("limit"), "runner": "cli",
            "denied": [one_line(json.dumps(x, ensure_ascii=False), 300) for x in r.get("permission_denials") or []]}
+    # the context each turn carried (fresh input + cache writes + cache reads, per turn): the waste meter. A stage
+    # resumed on a product's long session read 300k-440k tokens a turn; a fresh session reads 20k-80k.
+    tokens_in = sum(v or 0 for k, v in run["usage"].items() if k != "output_tokens")
+    run["ctx_per_turn"] = round(tokens_in / run["turns"]) if run.get("turns") else None
     ctx.log("usage", f"{run['turns']} turns, {round((run['duration_ms'] or 0) / 1000)} s, "
-                     f"in {sum(v or 0 for k, v in run['usage'].items() if k != 'output_tokens'):,} tok, "
-                     f"out {run['usage']['output_tokens'] or 0:,} tok, list price ${run['cost_usd'] or 0:.2f}"
+                     f"in {tokens_in:,} tok, out {run['usage']['output_tokens'] or 0:,} tok, "
+                     f"list price ${run['cost_usd'] or 0:.2f}"
+                     + (f", ctx ~{round(run['ctx_per_turn'] / 1000)}k per turn" if run["ctx_per_turn"] else "")
                      + (f", 5-hour limit at {round(run['five_hour_utilization'] * 100)}%"
                         if run.get("five_hour_utilization") is not None else ""))
     for x in run["denied"]:

@@ -426,11 +426,20 @@ def build(slug: str, body: dict = Body(...)):
         raise HTTPException(422, str(e))
     if claude_running(slug, "graphics"):
         raise HTTPException(409, "a graphics run for this product is already queued or running")
+    # Claude plans only the mixes that have no beats yet; `force: true` (the Build screen's "Plan every mix again")
+    # plans all of them. Nov 2026: "plan the assets of 21 mixes" ran twice for $27 with nothing new to plan.
+    from .stages_more import uncovered_mixes
+    d, P, M = store.product(slug)                           # mixes.json has the new mixes now
+    force = bool(body.get("force"))
+    todo = list(mids) if force else uncovered_mixes(d, P, M, mids)
     ch = Chain(slug, f"build-{int(time.time())}")
     ch.add("light", "pictures", f"Index the pictures of {P.get('name') or slug}", {"type": "pictures"})
-    ch.add("claude", "graphics", f"Plan the assets of {len(mids)} mix{'es' if len(mids) > 1 else ''} with Claude",
-           {"type": "claude", "stage": "graphics", "args": {"ids": mids, "gpt_cap": draw_cap(body, P)}},
-           work=len(mids))
+    if todo:
+        skipped = len(mids) - len(todo)
+        ch.add("claude", "graphics", f"Plan the assets of {len(todo)} mix{'es' if len(todo) > 1 else ''} with Claude"
+               + (f" ({skipped} already planned)" if skipped else ""),
+               {"type": "claude", "stage": "graphics", "args": {"ids": todo, "gpt_cap": draw_cap(body, P), "force": force}},
+               work=len(todo))
     ch.add("light", "build", f"Build {' '.join(mids)}", batch_cmd("build", d, *mids))
     ch.add("light", "check", f"Lint and snapshot {' '.join(mids)}", batch_cmd("check", d, *mids))
     if render:
