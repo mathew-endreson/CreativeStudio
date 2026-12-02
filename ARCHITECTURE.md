@@ -154,6 +154,10 @@ by hand.
   makes the engine verify the function's RS256 token, so a hand-written license file does not unlock it. All desktop
   licensing is ultimately client-side; the function is the authority for device counts and expiry.
 - The Anthropic API key is sealed with DPAPI for the Windows user (never returned by the API, never logged).
+- The customer's Claude plan is used only through the unmodified Claude Code binary: the user signs in there
+  (`claude auth login`, opened by the app in a window of its own), Claude Code keeps the credentials, and the engine
+  asks `claude auth status --json` whether a sign-in exists (`claude_auth.py`). No Claude login in the app's UI, no
+  token read, stored or forwarded, as Anthropic's rules require of a third-party product.
 - The account's Supabase session is kept the same way (`/api/auth/session`, a custom storage for the auth client in
   `desktop/src/auth.ts`) rather than in the WebView's localStorage: the engine's port, and so the page's origin,
   changes at every launch, and localStorage would ask the customer to sign in each time.

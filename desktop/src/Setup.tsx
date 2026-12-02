@@ -31,10 +31,15 @@ export default function Setup({ onDone, embedded }: { onDone?: () => void; embed
       .then((r) => setJob(r.jobs[0]))
       .catch((e) => setErr(errText(e)));
 
-  // the API-key runner with no key yet: the one thing here a download cannot fix
+  // Claude: the one thing here a download cannot fix. The customer's own Claude plan, through Claude Code's own
+  // sign-in (Anthropic's flow, in its own window), or an Anthropic API key instead.
   const [key, setKey] = useState("");
   const [keyBusy, setKeyBusy] = useState(false);
-  const needsKey = !!env && env.runner === "sdk" && env.items.some((i) => i.id === "claude" && !i.ok);
+  const [useKey, setUseKey] = useState(false);
+  const [loginBusy, setLoginBusy] = useState(false);
+  const claudeMissing = !!env && env.items.some((i) => i.id === "claude" && !i.ok);
+  const needsKey = claudeMissing && (env!.runner === "sdk" || useKey);
+  const needsLogin = claudeMissing && !needsKey;
   const saveKey = () => {
     setKeyBusy(true);
     api
@@ -45,6 +50,13 @@ export default function Setup({ onDone, embedded }: { onDone?: () => void; embed
       })
       .catch((e) => setErr(errText(e)))
       .finally(() => setKeyBusy(false));
+  };
+  const login = () => {
+    setLoginBusy(true);
+    api
+      .claudeLogin()
+      .catch((e) => setErr(errText(e)))
+      .finally(() => setLoginBusy(false));
   };
 
   return (
@@ -70,15 +82,50 @@ export default function Setup({ onDone, embedded }: { onDone?: () => void; embed
           </div>
         ))}
       </Card>
+      {needsLogin && (
+        <Card className="mt-[10px] p-5">
+          <div className="text-[13px] font-medium">Sign in to Claude Code</div>
+          <div className="mt-0.5 text-[12.5px] leading-snug text-ink-3">
+            The editing steps run on your own Claude plan through Claude Code, the way Anthropic allows it: the sign-in happens in Claude Code's own window, never here, and {PRODUCT_NAME} never sees your password or a token. Click Sign in, finish in the browser, close that window, then Check again.
+          </div>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <Button variant="primary" onClick={login} disabled={loginBusy || !(env?.claude?.binary ?? true)}>
+              {loginBusy ? "Opening…" : "Sign in to Claude Code"}
+            </Button>
+            <Button onClick={load} icon="refresh">
+              Check again
+            </Button>
+            <button type="button" className="text-[12.5px] text-accent-text underline" onClick={() => setUseKey(true)}>
+              Use an Anthropic API key instead
+            </button>
+          </div>
+          {env?.claude && !env.claude.binary && <div className="mt-2 text-[12px] text-bad">Claude Code is missing on this PC: reinstall the app.</div>}
+        </Card>
+      )}
       {needsKey && (
         <Card className="mt-[10px] p-5">
           <div className="text-[13px] font-medium">Anthropic API key</div>
-          <div className="mt-0.5 text-[12.5px] text-ink-3">The editing steps run on Claude through your own key (console.anthropic.com → API keys). It is stored encrypted on this computer and never shown again.</div>
+          <div className="mt-0.5 text-[12.5px] text-ink-3">The editing steps run on Claude through your own key (console.anthropic.com → API keys), billed per run. It is stored encrypted on this computer and never shown again.</div>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <input type="password" placeholder="sk-ant-…" value={key} onChange={(e) => setKey(e.target.value)} onKeyDown={(e) => e.key === "Enter" && key.trim() && saveKey()} className={cx(field, "w-[360px]")} aria-label="Anthropic API key" />
             <Button variant="primary" onClick={saveKey} disabled={keyBusy || !key.trim()}>
               {keyBusy ? "Saving…" : "Save key"}
             </Button>
+            {(env?.claude?.binary ?? false) && (
+              <button
+                type="button"
+                className="text-[12.5px] text-accent-text underline"
+                onClick={() => {
+                  setUseKey(false);
+                  api
+                    .saveSettings({ runner: null })
+                    .then(load)
+                    .catch((e) => setErr(errText(e)));
+                }}
+              >
+                Use my Claude plan instead
+              </button>
+            )}
           </div>
         </Card>
       )}

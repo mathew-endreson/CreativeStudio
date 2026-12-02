@@ -91,13 +91,18 @@ def check():
     add("cutout", "Cutout runtime (onnxruntime for HyperFrames)", cutout_runtime_cached(),
         "installed" if cutout_runtime_cached() else "installed by Setup (about 210 MB), or on the first cutout", required=False, fix="setup")
     runner = settings.runner()
+    from . import claude_auth
+    st = claude_auth.status()
     if runner == "sdk":
         key, cli = bool(settings.api_key()), config.bundled_claude()
         add("claude", "Claude (Agent SDK + your API key)", key and cli,
             ("API key set" if key else "no API key: add one in Settings") + ("" if cli else "; the bundled claude.exe is missing"))
     else:
-        add("claude", "Claude Code CLI (your login)", config.claude_bin(),
-            config.claude_bin() or "not found: install Claude Code and run `claude` once, or switch to the API key runner")
+        who = (st.get("email") or "your account") + (f", {st['plan']} plan" if st.get("plan") else "")
+        add("claude", "Claude Code (your Claude plan)", bool(config.claude_bin()) and st["signed_in"],
+            f"signed in as {who}" if st["signed_in"] else
+            ("not signed in: Setup → Sign in to Claude Code" if config.claude_bin() else "Claude Code is missing on this PC: reinstall the app"),
+            fix="login")
     from . import assetlib, brand
     n_lib = assetlib.counts(config.GPT_DIR / "library.json")["pictures"] if (config.GPT_DIR / "library.json").exists() else 0
     drawn = f"; GPT draws in {brand.current()['name']}" if brand.managed() else ""
@@ -111,7 +116,7 @@ def check():
     free = shutil.disk_usage(config.ROOT).free // 2 ** 30 if config.ROOT.exists() else 0
     add("disk", "Free disk space", free >= 10, f"{free} GB free (cutouts and renders need room)", required=False)
     return {"ok": all(i["ok"] for i in items if i["required"]), "items": items, "mode": config.MODE,
-            "workspace": str(config.ROOT), "runner": runner, "resources": str(config.RESOURCES or "")}
+            "workspace": str(config.ROOT), "runner": runner, "resources": str(config.RESOURCES or ""), "claude": st}
 
 
 def _junction(link: Path, target: Path):

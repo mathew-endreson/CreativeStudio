@@ -63,7 +63,7 @@ export default function Settings({ info, reloadApp, update }: { info: AppInfo; r
     api.environment().then(setEnv).catch(() => {});
     api.library().then(setLib).catch(() => {});
   }, []);
-  const save = (patch: Partial<SettingsT>, what?: string) =>
+  const save = (patch: Partial<Omit<SettingsT, "runner">> & { runner?: "cli" | "sdk" | null }, what?: string) =>
     api
       .saveSettings(patch as any)
       .then((x) => {
@@ -77,7 +77,15 @@ export default function Settings({ info, reloadApp, update }: { info: AppInfo; r
   const lic = info.license;
   const codexOk = env?.items.find((i) => i.id === "codex")?.ok ?? false;
   const knownModel = MODELS.some((m) => m.id === (s.model ?? ""));
-  const claudeReady = s.runner === "sdk" ? s.has_api_key : !!info.tools.claude;
+  const auth = env?.claude ?? info.claude;
+  const signedIn = !!auth?.signed_in;
+  const claudeReady = s.runner === "sdk" ? s.has_api_key : !!info.tools.claude && signedIn;
+  const who = auth?.email ? `${auth.email}${auth.plan ? ` · ${auth.plan} plan` : ""}` : "your Claude account";
+  const openLogin = () =>
+    api
+      .claudeLogin()
+      .then(() => setSaved("the sign-in window"))
+      .catch((e) => setErr(errText(e)));
 
   return (
     <div className="mx-auto max-w-[980px]">
@@ -90,20 +98,36 @@ export default function Settings({ info, reloadApp, update }: { info: AppInfo; r
         <Section title="Claude" sub="Claude plans each ad: the captions, the graphics and the timing. Every run is billed to the account chosen here.">
           <Row label="Runner" hint="Which Claude account does the work.">
             <label className="flex items-start gap-2.5 py-1">
-              <input type="radio" className="mt-1" checked={s.runner === "sdk"} onChange={() => save({ runner: "sdk" }, "runner")} />
+              <input type="radio" className="mt-1" checked={s.runner_choice === "auto"} onChange={() => save({ runner: null }, "runner")} />
               <span>
-                <span className="font-medium">Anthropic API key</span> <span className="text-[12px] text-ink-4">recommended</span>
-                <span className="block text-[12px] text-ink-3">Your own Anthropic account, billed per run. Works on any PC.</span>
+                <span className="font-medium">Automatic</span> <span className="text-[12px] text-ink-4">recommended</span>
+                <span className="block text-[12px] text-ink-3">Your Claude plan when Claude Code is signed in on this PC, else the API key.</span>
               </span>
             </label>
             <label className="flex items-start gap-2.5 py-1">
-              <input type="radio" className="mt-1" checked={s.runner === "cli"} onChange={() => save({ runner: "cli" }, "runner")} />
+              <input type="radio" className="mt-1" checked={s.runner_choice === "cli"} onChange={() => save({ runner: "cli" }, "runner")} />
               <span>
-                <span className="font-medium">Claude Code login</span>
-                {!info.tools.claude && <span className="ml-2 text-[12px] text-warn">not installed on this PC</span>}
-                <span className="block text-[12px] text-ink-3">The Claude Code app signed in on this computer. For the owner's machine only.</span>
+                <span className="font-medium">Claude Code (your Claude plan)</span>
+                {!info.tools.claude && <span className="ml-2 text-[12px] text-warn">missing on this PC</span>}
+                <span className="block text-[12px] text-ink-3">Runs on your own Pro or Max plan, through Claude Code's own sign-in, and counts against its limits.</span>
               </span>
             </label>
+            <label className="flex items-start gap-2.5 py-1">
+              <input type="radio" className="mt-1" checked={s.runner_choice === "sdk"} onChange={() => save({ runner: "sdk" }, "runner")} />
+              <span>
+                <span className="font-medium">Anthropic API key</span>
+                <span className="block text-[12px] text-ink-3">Your own Anthropic account, billed per run.</span>
+              </span>
+            </label>
+            <div className="mt-1 flex flex-wrap items-center gap-2 text-[12.5px]">
+              <Status tone={s.runner === "cli" ? (signedIn ? "ok" : "warn") : "neutral"}>{signedIn ? `Claude Code signed in as ${who}` : "Claude Code is not signed in on this PC"}</Status>
+              {info.tools.claude && (
+                <Button small variant="ghost" onClick={openLogin} title="Opens Claude Code's own sign-in window (Anthropic's flow); the app never sees your password or a token">
+                  {signedIn ? "Sign in again" : "Sign in to Claude Code"}
+                </Button>
+              )}
+              <span className="text-ink-4">In use now: {s.runner === "cli" ? "your Claude plan" : "the API key"}.</span>
+            </div>
           </Row>
           <Row label="Anthropic API key" hint="Stored encrypted on this computer and never shown again. Get one at console.anthropic.com.">
             <div className="flex flex-wrap items-center gap-2">
@@ -145,7 +169,7 @@ export default function Settings({ info, reloadApp, update }: { info: AppInfo; r
                 </Button>
               )}
             </div>
-            {!claudeReady && <div className="mt-1.5 text-[12px] text-warn">{s.runner === "sdk" ? "No edit can start until a key is saved." : "Claude Code is not installed on this PC: choose the API key runner, or install and sign in to Claude Code."}</div>}
+            {!claudeReady && <div className="mt-1.5 text-[12px] text-warn">{s.runner === "sdk" ? "No edit can start until a key is saved." : info.tools.claude ? "Claude Code is not signed in on this PC: click Sign in to Claude Code, or save an API key." : "Claude Code is missing on this PC: reinstall the app, or save an API key."}</div>}
           </Row>
           <Row label="Model" hint="Which Claude model plans the ads. The default follows the runner's current best.">
             <div className="flex flex-wrap items-center gap-2">

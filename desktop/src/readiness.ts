@@ -28,7 +28,7 @@ const WHY: Record<string, string> = {
   cutout: "The cutout engine is installed by Setup (about 210 MB, once).",
   skill: "The editing tools are missing: run Setup, or reinstall.",
   darijadz: "The Darija guide is missing: run Setup.",
-  claude: "Add an Anthropic API key, or use the Claude Code login on this PC (Settings → Claude).",
+  claude: "Sign in to Claude Code with your Claude plan (the button below opens Claude Code's own sign-in), or add an Anthropic API key.",
   gpt: "No picture library yet: add pictures in Library; until then ads use each project's own pictures.",
   codex: "GPT drawing needs the ChatGPT desktop app with Codex on this PC; without it the library is used as it is.",
   workspace: "The projects folder cannot be written: check Documents.",

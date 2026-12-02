@@ -81,13 +81,19 @@ which checks and saves each command the way the editor does (`POST /api/products
 
 | runner | what makes the Claude calls | for |
 |---|---|---|
-| `cli` | the `claude.exe` installed on the PC and its own claude.ai login | the owner's machine (how `/bluxstudio-skill` runs by hand) |
-| `sdk` | the Claude Agent SDK, whose pip package bundles the Claude Code runtime, with the user's Anthropic API key (sealed with Windows DPAPI) | the shipped product |
+| `cli` | the unmodified Claude Code binary on the PC (the user's own install, else the copy the Agent SDK bundles), signed in by the user themselves to their Claude plan | the customer's own Pro / Max plan, and the owner's machine (how `/bluxstudio-skill` runs by hand) |
+| `sdk` | the Claude Agent SDK, whose pip package bundles the Claude Code runtime, with the user's Anthropic API key (sealed with Windows DPAPI) | a customer who prefers pay-per-use billing |
 
-Anthropic does not allow third-party products to offer claude.ai logins, so an installed BluxTech Studio runs on
-the `sdk` runner: either the customer enters their own API key in Settings, or your licensing backend hands one out
-(the engine reads `ANTHROPIC_API_KEY` from the environment as a fallback). Each run has a budget and a turn limit
-(Settings) and the usage per project is shown in the UI.
+The choice is automatic (Settings → Claude → Automatic): the Claude Code sign-in when there is one, else the API
+key, else Setup asks for the sign-in. The sign-in happens in Claude Code's own window (`claude auth login`,
+Anthropic's flow): the app opens it, never shows a Claude login of its own, and never reads, stores or forwards a
+token; it only asks `claude auth status --json` whether a sign-in exists (`engine/bluxtech_engine/claude_auth.py`).
+That is the shape Anthropic's rules allow (code.claude.com/docs/en/legal-and-compliance, read 2 Dec 2026): a user
+may sign in to the unmodified Claude Code binary with their own subscription; a product may not offer that login
+itself or route requests through plan credentials. Runs on a plan count against its five-hour and weekly limits,
+and a run that ends on the limit says so with the reset time. Each API-key run has a budget and a turn limit
+(Settings); the usage per project is shown in the UI either way. Your licensing backend can still hand out a key
+(the engine reads `ANTHROPIC_API_KEY` from the environment as a fallback).
 
 ## Licensing (Supabase)
 

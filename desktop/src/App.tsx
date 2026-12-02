@@ -261,7 +261,7 @@ export default function App() {
       );
   }
   // 3. the machine, once per session
-  const needSetup = !setupDone && (!info.tools.ffmpeg || !info.tools.hyperframes || !info.tools.skill || (info.runner === "cli" && !info.tools.claude));
+  const needSetup = !setupDone && (!info.tools.ffmpeg || !info.tools.hyperframes || !info.tools.skill || (info.runner === "cli" && !(info.tools.claude && (info.claude?.signed_in ?? true))));
   if (needSetup || hash === "/setup") {
     return (
       <Bare>

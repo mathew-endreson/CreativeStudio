@@ -215,13 +215,19 @@ export type AppInfo = {
   device_name: string;
   runner: "cli" | "sdk";
   tools: { claude: string | null; python: string; ffmpeg: string | null; node: string | null; hyperframes: boolean; skill: boolean };
+  claude?: ClaudeAuth;
   gpt_dir: string;
   gpt_library: boolean;
 };
 export type EnvItem = { id: string; label: string; ok: boolean; detail: string; required: boolean; fix: string | null };
-export type EnvCheck = { ok: boolean; items: EnvItem[]; mode: string; workspace: string; runner: string; resources: string };
+/** The Claude Code sign-in on this PC (the customer's own plan), as Claude Code itself reports it. */
+export type ClaudeAuth = { signed_in: boolean; binary: boolean; own_install: boolean; email: string | null; organization: string | null; plan: string | null; checked?: string; expires?: string | null; note?: string };
+export type EnvCheck = { ok: boolean; items: EnvItem[]; mode: string; workspace: string; runner: string; resources: string; claude?: ClaudeAuth };
 export type Settings = {
+  /** the runner in use */
   runner: "cli" | "sdk";
+  /** what was chosen: automatic (the sign-in, else the key), or one of them */
+  runner_choice: "auto" | "cli" | "sdk";
   model: string | null;
   effort: string | null;
   max_budget_usd: number;
@@ -455,8 +461,12 @@ export const api = {
   postLicense: (p: LicensePayload) => req<LicenseState>("/api/license", json("POST", p)),
   deleteLicense: () => req<LicenseState>("/api/license", { method: "DELETE" }),
   settings: () => req<Settings>("/api/settings"),
-  saveSettings: (patch: Partial<Omit<Settings, "has_api_key" | "api_key_source">>) => req<Settings>("/api/settings", json("PUT", patch)),
+  /** `runner: null` = automatic (the Claude Code sign-in when there is one, else the API key). */
+  saveSettings: (patch: Partial<Omit<Settings, "has_api_key" | "api_key_source" | "runner_choice" | "runner">> & { runner?: "cli" | "sdk" | null }) => req<Settings>("/api/settings", json("PUT", patch)),
   setApiKey: (key: string) => req<Settings>("/api/settings/apikey", json("POST", { key })),
+  /** Claude Code's own sign-in window (Anthropic's flow); the app never sees the credentials. */
+  claudeLogin: () => req<{ opened: boolean; own_install: boolean }>("/api/claude/login", { method: "POST" }),
+  claudeStatus: () => req<ClaudeAuth>("/api/claude/status?fresh=1"),
   /** The account's sign-in session, kept by the engine so it outlives the app's restarts (see auth.ts). */
   authSession: () => req<{ value: string | null }>("/api/auth/session").then((r) => r.value),
   saveAuthSession: (value: string | null) => req<{ ok: boolean }>("/api/auth/session", json("PUT", { value })),

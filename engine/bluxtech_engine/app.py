@@ -19,7 +19,7 @@ from fastapi import Body, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import brand, claude_runner, config, darija, environment, fresh, library as piclib, license, products, schemas, schemas_more as SM, security, settings, stages, store, timeline
+from . import brand, claude_auth, claude_runner, config, darija, environment, fresh, library as piclib, license, products, schemas, schemas_more as SM, security, settings, stages, store, timeline
 from .jobs import ACTIVE, Jobs, run_cmd
 
 jobs = Jobs()
@@ -102,7 +102,23 @@ def app_info():
             "runner": settings.runner(), "tools": {"claude": config.claude_bin(), "python": config.skill_python(),
                                                    "ffmpeg": environment.which("ffmpeg"), "node": environment.which("node"),
                                                    "hyperframes": hf.exists(), "skill": (config.SKILL / "SKILL.md").exists()},
+            "claude": claude_auth.quick(),
             "gpt_dir": str(config.GPT_DIR), "gpt_library": (config.GPT_DIR / "library.json").exists()}
+
+
+@app.get("/api/claude/status")
+def claude_status(fresh: int = 0):
+    """What Claude Code says about the sign-in on this PC (the customer's own plan)."""
+    return claude_auth.status(fresh=bool(fresh))
+
+
+@app.post("/api/claude/login")
+def claude_login():
+    """Open Claude Code's own sign-in window (Anthropic's flow): the engine never sees the credentials."""
+    try:
+        return claude_auth.login()
+    except ValueError as e:
+        raise HTTPException(409, str(e))
 
 
 @app.get("/api/license")

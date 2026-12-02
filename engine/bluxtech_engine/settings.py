@@ -14,7 +14,7 @@ _lock = threading.RLock()
 _db = None
 
 DEFAULTS = {
-    "runner": None,                 # None = "cli" in dev, "sdk" when installed (see runner())
+    "runner": None,                 # None = automatic: the Claude Code sign-in, else the API key (see runner())
     "model": None,                  # None = the CLI's / SDK's default
     "effort": None,
     "max_budget_usd": 10.0,          # per headless run (sdk runner)
@@ -69,14 +69,25 @@ def public():
         if k not in HIDDEN:
             out[k] = json.loads(v)
     out["runner"] = runner()
+    out["runner_choice"] = get("runner") or "auto"
     out["has_api_key"] = bool(api_key())
     out["api_key_source"] = "settings" if get_secret("anthropic_api_key") else ("env" if os.environ.get("ANTHROPIC_API_KEY") else None)
     return out
 
 
 def runner():
+    """The runner in use: the stored choice, else automatic. dev: the CLI. installed: the customer's own Claude
+    Code sign-in when there is one (their Claude plan), else the API key when one is saved, else the CLI, so that
+    Setup asks for the sign-in."""
     r = get("runner")
-    return r or ("cli" if config.MODE == "dev" else "sdk")
+    if r:
+        return r
+    if config.MODE == "dev":
+        return "cli"
+    from . import claude_auth
+    if claude_auth.signed_in() and config.claude_bin():
+        return "cli"
+    return "sdk" if api_key() else "cli"
 
 
 def device_id():

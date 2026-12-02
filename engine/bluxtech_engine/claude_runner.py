@@ -13,6 +13,8 @@ The prompt goes in on stdin. It uses the local Claude Code login: no API key. (F
 `claude --help` of 2.1.330; --json-schema exists there too, but a stage's result is a file, validated here.)
 """
 import json
+import re
+import time
 import uuid
 from pathlib import Path
 
@@ -49,6 +51,22 @@ def result_text(content):
     if isinstance(content, list):
         return " ".join(c.get("text", f"[{c.get('type')}]") if isinstance(c, dict) else str(c) for c in content)
     return str(content)
+
+
+def plan_limit(result, state):
+    """When a run on the customer's Claude plan ended on the plan's 5-hour limit: the message for the user
+    (with the reset time when the CLI reported one), else None."""
+    if not result.get("is_error"):
+        return None
+    text = one_line(result.get("result") or result.get("subtype") or "", 600)
+    hit = (state.get("limit") or 0) >= 0.999 or re.search(r"(usage|rate)[ -]?limit|limit (reached|exceeded)|hit your limit|out of (extra )?usage", text, re.I)
+    if not hit:
+        return None
+    when = state.get("resets")
+    if isinstance(when, (int, float)) and when > 0:
+        when = time.strftime("%H:%M", time.localtime(when / 1000 if when > 1e11 else when))
+    return ("Your Claude plan's 5-hour limit is reached" + (f" (it resets at {when})" if when else "")
+            + ". The ad is untouched: run it again after the reset, or add an Anthropic API key in Settings.")
 
 
 def command(stage, sid, resume, add_dirs):
@@ -113,6 +131,7 @@ def one_run_cli(ctx, stage, prompt, sid, resume, add_dirs):
             w = (e.get("rate_limit_info") or {}).get("unifiedWindows", {}).get("five_hour", {})
             if w.get("utilization") is not None:
                 state["limit"] = w["utilization"]
+            state["resets"] = w.get("resets_at") or w.get("resetsAt") or w.get("reset_at") or state.get("resets")
         elif t == "result":
             state["result"] = e
 
@@ -129,7 +148,7 @@ def one_run_cli(ctx, stage, prompt, sid, resume, add_dirs):
            "model": (state["init"] or {}).get("model"), "is_error": bool(r.get("is_error")),
            "usage": {k: u.get(k) for k in ("input_tokens", "output_tokens", "cache_creation_input_tokens",
                                            "cache_read_input_tokens")},
-           "five_hour_utilization": state.get("limit"), "runner": "cli",
+           "five_hour_utilization": state.get("limit"), "runner": "cli", "plan_limit": plan_limit(r, state),
            "denied": [one_line(json.dumps(x, ensure_ascii=False), 300) for x in r.get("permission_denials") or []]}
     # the context each turn carried (fresh input + cache writes + cache reads, per turn): the waste meter. A stage
     # resumed on a product's long session read 300k-440k tokens a turn; a fresh session reads 20k-80k.
@@ -179,7 +198,7 @@ def run_stage(ctx, job, spec):
         runs.append(run)
         store.record_run(d, run)
         if result.get("is_error"):
-            raise JobFailed(f"claude stopped with an error: {one_line(result.get('result') or result.get('subtype'), 600)}")
+            raise JobFailed(run.get("plan_limit") or f"claude stopped with an error: {one_line(result.get('result') or result.get('subtype'), 600)}")
         if not probs:
             ctx.log("sys", f"{store.rel(stage.output(d, args))} is valid")
             extra = stage.finish(d, P, M, obj, args) if stage.finish else {}
