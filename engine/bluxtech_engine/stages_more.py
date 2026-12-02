@@ -245,7 +245,7 @@ def fix_context(d, P, args):
         problems.append(f"- lint exited with {check['lint_exit']} (see `{store.rel(proj)}/.work/lint.log`)")
     if args.get("note"):
         problems.append(f"- the user says: {args['note']}")
-    return {"src": store.rel(d), "name": P.get("name") or P["slug"], "id": mid, "proj": store.rel(proj),
+    return {"src": store.rel(d), "slug": P["slug"], "name": P.get("name") or P["slug"], "id": mid, "proj": store.rel(proj),
             "mix": mix_rows(d, P, M, [mid]), "problems": "\n".join(problems) or "- (none listed: look at the snapshots)",
             "snaps": "\n".join(f"- `{store.rel(proj)}/.work/snaps/{f}`" for f in check.get("files", [])) or "- none yet",
             **library_context(d, P),
@@ -265,7 +265,7 @@ def revise_context(d, P, args):
     rep = jload(proj / ".work" / "final_report.json") or {}
     lc = library_context(d, P)
     cap = P.get("gpt_cap", settings.get("gpt_cap")) if config.codex_bin() else 0
-    return {"src": store.rel(d), "name": P.get("name") or P["slug"], "id": mid, "proj": store.rel(proj),
+    return {"src": store.rel(d), "slug": P["slug"], "name": P.get("name") or P["slug"], "id": mid, "proj": store.rel(proj),
             "feedback": (args.get("feedback") or "").strip(), "mix": mix_rows(d, P, M, [mid]),
             "ad": rep.get("out") or "(not rendered yet)", "beats": store.rel(beats_file(d, P)), **lc,
             "gpt_rule": (f"only when this feedback asks GPT to draw one: at most {cap}, `asset_lib.py --lib {lc['lib']} "

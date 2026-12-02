@@ -71,6 +71,12 @@ where Claude plans pictures only for an ad that has none set by hand: ffmpeg and
 "Back to the plan" returns the pictures to Claude's plan. The preview is an approximation (no picture holds, no
 light sweep, no sound): the render is the truth.
 
+The same edits exist as commands, for Claude's revisions and for scripts: `python
+.claude/skills/bluxstudio-skill/scripts/studio_edit.py <product> <ad> show` prints the ad in its own time, then
+`trim`, `split`, `cut-out`, `add-picture`, `set-picture`, `remove-picture` ... change it through the running app,
+which checks and saves each command the way the editor does (`POST /api/products/{slug}/mixes/{id}/edit`), and
+`build` queues the build. The ad's document is `GET .../project` and `<project>/project.json` once built.
+
 ## The two Claude runners (Settings)
 
 | runner | what makes the Claude calls | for |

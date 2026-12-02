@@ -180,6 +180,27 @@ python $S/batch.py cuts|frames|match-ads|import <src> # cut points vs the scan; 
 
 You write the judgment into `analysis.json` (hook end, body start, CTA start per source), `mixes.json` (the ads: segments, `body`, `cta`, `hook_beats`) and `beats_<slug>_src.json` (the assets in source time); the product's pictures go in `<slug>_src/img/` with `"asset_lib": "img/library.json"` in product.json. The formats and rules are in `references/remix.md`, "A batch of remixes". Do not write a new `build_mixes.py` per product. Camel Studio (`camel-studio/`) drives the same commands. Beats in the old disc / jar style are dropped by `remix_broll.py` with a note.
 
+## Editing an ad of the app (CreativeStudio): `scripts/studio_edit.py`
+
+When the ad lives in CreativeStudio (a product batch of the app, the Ideas or Results screens), change it through
+the app's edit commands rather than by hand in `mixes.json` / the beats file: the same moves as the app's timeline
+editor, checked and saved by the app, so what you do and what the user does go through one door and the other
+mixes keep their plan. The app must be running (it writes `<workspace>/.bluxtech/engine.json`).
+
+```bash
+python $S/studio_edit.py <product slug> <ad id> show [--words <clip>]   # the ad in its own time; a clip's words + silences
+python $S/studio_edit.py power power-m13-h3-b5 trim 2 --end 20.5          # clips: trim (source s; --ad for ad time), split <s>,
+                                                                          #   cut-out <a> <b>, delete-clip, move-clip, set-role, hold
+python $S/studio_edit.py power power-m13-h3-b5 add-picture <lib> --at 9.4 --side R --bottom 1060
+python $S/studio_edit.py power power-m13-h3-b5 set-picture 1 --start 9.2 --end 11.8 --pop 9.5   # pictures: set-, move-, remove-picture
+python $S/studio_edit.py power power-m13-h3-b5 build [--no-render]       # the app's build (+ render) of the ad; never during a stage
+```
+
+Clips are numbered from 1 in playing order, pictures from 1 in the ad's order (as `show` prints them). A picture
+stays 0.20 s inside its clip and 0.25 s before its end, one at a time; a refused command tells you why, and
+nothing changes then. Pictures left exactly as the plan has them keep following the plan; a changed picture gives
+the ad its own `beats_<id>.json`, which `batch.py build` reads instead.
+
 ## The GPT side (only when the user asks)
 
 The pictures normally come from the user. When they ask GPT to draw one (a MISSING concept, or "make me a liver

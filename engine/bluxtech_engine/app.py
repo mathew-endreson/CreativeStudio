@@ -36,9 +36,11 @@ jobs.register("fresh_cutout", fresh.cutout_job)
 @asynccontextmanager
 async def lifespan(_app):
     brand.restore()                      # the library folder's brand files, from the settings if the folder is new
+    security.write_discovery()           # <workspace>/.bluxtech/engine.json: how the skill's studio_edit.py finds us
     jobs.start()
     yield
     jobs.shutdown()
+    security.remove_discovery()
 
 
 app = FastAPI(title=config.APP_NAME, version=config.VERSION, lifespan=lifespan)
@@ -529,6 +531,24 @@ def reset_timeline(slug: str, mid: str):
     return timeline.reset_pictures(slug, mid)
 
 
+@app.get("/api/products/{slug}/mixes/{mid}/project")
+def get_project(slug: str, mid: str):
+    """The ad's document: clips, pictures and sections in the ad's own time (what studio_edit.py shows, and
+    <project>/project.json once the ad is built)."""
+    return timeline.document(slug, mid)
+
+
+@app.post("/api/products/{slug}/mixes/{mid}/edit")
+def edit_mix(slug: str, mid: str, body: dict = Body(...)):
+    """Edit commands on an ad or an idea (trim, split, cut_out, add_picture ...: engine/bluxtech_engine/edit_ops.py),
+    the moves of the timeline editor, applied in order and saved with the same rules. The skill's studio_edit.py
+    calls this, so Claude's revisions and the user's edits go through one door."""
+    try:
+        return timeline.edit(slug, mid, body.get("commands") or [])
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+
+
 @app.post("/api/products/{slug}/mixes/{mid}/rebuild")
 def rebuild_mix(slug: str, mid: str, body: dict = Body({})):
     """Build + check (+ render under the same file name) one mix from what is on disk: the timeline editor's
@@ -541,6 +561,7 @@ def rebuild_mix(slug: str, mid: str, body: dict = Body({})):
            for j in jobs.list(slug)):
         raise HTTPException(409, "this ad is already being built or rendered")
     render = body.get("render") if body.get("render") is not None else True
+    timeline.write_document(slug, mid)                      # project.json says what this build is made from
     ch = Chain(slug, f"timeline-{int(time.time())}")
     ch.add("light", "build", f"Build {mid}", batch_cmd("build", d, mid, "--force"))
     ch.add("light", "check", f"Lint and snapshot {mid}", batch_cmd("check", d, mid, "--force"))

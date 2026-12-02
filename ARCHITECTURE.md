@@ -25,7 +25,10 @@
 │    products.py / fresh.py   products from a folder, build queue, results,        │
 │                             fresh edits (one footage -> one ad)                  │
 │    timeline.py   one ad edited by hand: clips -> mixes.json, pictures ->         │
-│                  beats_<mid>.json (source time), rebuild without Claude          │
+│                  beats_<mid>.json (source time), rebuild without Claude;         │
+│                  the ad's document (project.json) and the edit commands          │
+│    edit_ops.py   the editor's moves as pure functions (trim, split, cut out,     │
+│                  pictures): the edit endpoint and the skill's studio_edit.py     │
 │    license.py · settings.py · environment.py                                     │
 ├──────────────────────────── media engine ───────────────────────────────────────┤
 │  .claude/skills/bluxstudio-skill/scripts  (the skill: the only place with style rules) │
@@ -129,10 +132,24 @@ pictures were set by hand. *Render* = build + check + render under the same file
 revision without its Claude stage; on an idea, *Build this ad* is the Build screen's chain. "Back to the plan"
 drops the ad's own file.
 
+**One document, one door (Dec 2026, after the CapCut teardown's editor-skill / command-bridge split):** the ad is
+also one document in its own time, `GET .../mixes/{id}/project` and `<project>/project.json` once built (clips with
+what he says, pictures with their key moments, sections, the pictures it may use), and it is changed through
+edit commands, `POST .../mixes/{id}/edit` `{commands: [...]}`: `engine/bluxtech_engine/edit_ops.py` holds the
+editor's moves as pure functions (trim, split, cut_out, delete / move / role of a clip, add / set / move / remove
+a picture) and `timeline.save` validates and stores the result exactly as a save from the editor. The skill's
+`scripts/studio_edit.py` is the command-line door to the same endpoint (`show`, then one command per change,
+`build`), found through `<workspace>/.bluxtech/engine.json`, which the running engine writes with its port and
+boot token; the revise and fix prompts send Claude there first, so its revisions and the user's edits go through
+one set of rules and the other mixes keep their plan. What the commands cannot express still goes into the files
+by hand.
+
 ## Security model
 
 - The engine binds 127.0.0.1 and needs the per-launch boot token (cookie) on `/api` and `/media`; the UI's static
-  files are public on localhost only.
+  files are public on localhost only. The running engine also writes the token to `<workspace>/.bluxtech/engine.json`
+  for the skill's `studio_edit.py` (same user, same machine, the same trust as the cookie; a web page cannot read
+  it); it is removed at shutdown.
 - The license is decided by the `license` Edge Function and cached locally with a 7-day offline grace; a shipped public key
   makes the engine verify the function's RS256 token, so a hand-written license file does not unlock it. All desktop
   licensing is ultimately client-side; the function is the authority for device counts and expiry.

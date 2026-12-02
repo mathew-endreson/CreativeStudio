@@ -42,6 +42,33 @@ async def middleware(request, call_next):
     return await call_next(request)
 
 
+def discovery_file():
+    """Where a script of the skill (studio_edit.py) finds the running engine: <workspace>/.bluxtech/engine.json
+    with the port and the token, written at start and removed at shutdown. Same user, same machine as the
+    engine's own cookie; nothing outside localhost can reach the port anyway."""
+    return config.ROOT / ".bluxtech" / "engine.json"
+
+
+def write_discovery():
+    import json
+    import os
+    p = discovery_file()
+    try:
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(json.dumps({"api": f"http://{config.HOST}:{config.PORT}", "token": TOKEN, "pid": os.getpid(),
+                                 "version": config.VERSION, "mode": config.MODE, "workspace": str(config.ROOT)}),
+                     encoding="utf-8")
+    except OSError:
+        pass
+
+
+def remove_discovery():
+    try:
+        discovery_file().unlink()
+    except OSError:
+        pass
+
+
 def boot_response(token):
     if not secrets.compare_digest(token or "", TOKEN):
         return JSONResponse({"detail": "wrong boot token: start the app again"}, status_code=403)

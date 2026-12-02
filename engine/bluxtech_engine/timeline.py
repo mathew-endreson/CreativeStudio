@@ -191,6 +191,66 @@ def payload(slug, mid):
                       "warnings": list(build.get("place_warnings") or [])}}
 
 
+# ------------------------------------------------------------------ the ad as one document (project.json, studio_edit.py)
+
+def document(slug, id_):
+    """The ad in its own time: clips (with what he says in them), pictures, sections, the pictures it may use.
+    What `studio_edit.py show` prints and what <project>/project.json holds once the ad is built."""
+    from . import edit_ops as E
+    p = payload(slug, id_)
+    doc = E.from_save(p)
+    lay = E.layout(doc)
+    words = {k: [w for seg in s["words"] for w in seg.get("words", [])] for k, s in p["sources"].items()}
+    clips = []
+    for it in lay["items"]:
+        c = doc["clips"][it["i"]]
+        ws = [w["w"] for w in words.get(c["src"], []) if w["e"] > it["a0"] and w["s"] < it["a1"]]
+        clips.append({"n": it["i"] + 1, "role": c["role"], "src": c["src"], "label": p["sources"].get(c["src"], {}).get("label", c["src"]),
+                      "start": round(it["off"], 3), "end": round(it["off"] + it["len"], 3), "len": round(it["len"], 3),
+                      "a0": c["a0"], "a1": c["a1"], "v0": c.get("v0"), "v1": c.get("v1"), "pictures": c["pictures"],
+                      "carrying": it["carrying"], "text": " ".join(ws)})
+    pics = []
+    for n, j in enumerate(E.ordered(doc), 1):
+        q = doc["pictures"][j]
+        it = lay["items"][q["clip"]]
+        ad = lambda t, it=it: round(E.to_ad(it, t), 3)
+        pics.append({"n": n, "lib": q["lib"], "clip": q["clip"] + 1, "start": ad(q["in"]), "end": ad(q["out"]),
+                     "in": q["in"], "out": q["out"], "side": q["side"], "pop": [ad(t) for t in q["keys"]],
+                     "swell": [ad(t) for t in q["breathe"]], "shudder": [ad(t) for t in q["shake"]],
+                     "bottom": q.get("bottom"), "size": q.get("size"), "x": q.get("x"), "mirror": bool(q.get("mirror"))})
+    used = {c["src"] for c in doc["clips"]}
+    return {"version": 1, "id": id_, "kind": p["kind"], "name": p["name"], "file_name": p["file_name"],
+            "fps": 30, "width": 1080, "height": 1920, "dur": round(lay["dur"], 3),
+            "sections": {"t_body": round(lay["t_body"], 4), "t_cta": round(lay["t_cta"], 4) if lay["t_cta"] is not None else None,
+                         "jumps": [round(j, 4) for j in lay["jumps"]]},
+            "sources": {k: {"label": s["label"], "duration": s["duration"]} for k, s in p["sources"].items() if k in used},
+            "clips": clips, "pictures": pics, "captions": [],
+            "library": [{"id": x["id"], "motion": x["motion"], "problem": x["problem"]} for x in p["pictures"]],
+            "own_pictures": p["own_beats"], "plan_file": p["plan_file"], "layout": p["layout"], "state": p["state"]}
+
+
+def write_document(slug, id_):
+    """<project>/project.json, for a built ad (an idea has no folder yet)."""
+    proj = config.HF / id_
+    if proj.is_dir():
+        jdump(proj / "project.json", document(slug, id_))
+
+
+def edit(slug, id_, commands):
+    """Edit commands (edit_ops.apply) on an ad or an idea, saved with the editor's rules. A bad command changes
+    nothing. Returns the log lines and the new document."""
+    from . import edit_ops as E
+    if not isinstance(commands, list) or not commands:
+        raise ValueError("send a list of commands")
+    p = payload(slug, id_)
+    doc = E.from_save(p)
+    src_dur = {k: s["duration"] for k, s in p["sources"].items()}
+    motion = {x["id"]: x["motion"] for x in p["pictures"]}
+    doc, log = E.apply(doc, commands, src_dur, motion)
+    save(slug, id_, E.to_save(doc))
+    return {"log": log, "document": document(slug, id_)}
+
+
 # ------------------------------------------------------------------ what the editor saves
 
 def _num(x, what, allow_none=False):
@@ -355,6 +415,7 @@ def save(slug, mid, body):
         else:
             M[mid]["beats_file"] = name
         jdump(d / "mixes.json", M)
+    write_document(slug, mid)
     return payload(slug, mid)
 
 
