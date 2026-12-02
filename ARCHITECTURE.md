@@ -36,7 +36,8 @@
 │    transcribe.py (faster-whisper) · asset_lib.py (GPT library) · finalize.py    │
 │  FFmpeg/FFprobe · HyperFrames (Node, Chrome) · Whisper · u2net matte             │
 ├──────────────────────────── local storage ──────────────────────────────────────┤
-│  workspace (Documents\BluxTech Studio, or the project root in dev)              │
+│  workspace (Documents\CreativeStudio, or the project root in dev; a            │
+│    Documents\BluxTech Studio from 0.1.8 or earlier is renamed on first start)  │
 │    _hyperframes/<slug>_src  product batch: product.json, analysis.json,          │
 │                             proposals.json, mixes.json, beats_<slug>_src.json    │
 │    _hyperframes/<mix id>    one HyperFrames project per ad (+ .work reports)     │

@@ -28,7 +28,7 @@ if (-not (Test-Path -LiteralPath $sig)) { throw "no signature next to $($exe.Nam
 if (-not $Notes) {
   $notesFile = Join-Path $studio "installer\RELEASE_NOTES.md"
   if (Test-Path -LiteralPath $notesFile) { $Notes = (Get-Content -LiteralPath $notesFile -Raw).Trim() }
-  else { $Notes = "BluxTech Studio $version" }
+  else { $Notes = "CreativeStudio $version" }
 }
 if ($BaseUrl) { $url = "$($BaseUrl.TrimEnd('/'))/$($exe.Name -replace ' ', '.')" }
 elseif ($Tag) { $url = "https://github.com/$Repo/releases/download/$Tag/$($exe.Name -replace ' ', '.')" }

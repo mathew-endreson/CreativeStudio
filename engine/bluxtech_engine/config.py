@@ -3,8 +3,8 @@
 dev        from this source tree (bluxtech-studio/engine): the workspace is the SH-101126 project root, with its
            .claude/skills/bluxstudio-skill, _hyperframes and batch folders; python, node and ffmpeg come from PATH; the UI
            is desktop/dist.
-installed  started by the BluxTech Studio desktop app from its resources folder (--resources): the workspace is a
-           folder the user owns (Documents\\BluxTech Studio by default), laid out like the project root by
+installed  started by the CreativeStudio desktop app from its resources folder (--resources): the workspace is a
+           folder the user owns (Documents\\CreativeStudio by default), laid out like the project root by
            environment.init_workspace(); python, node, ffmpeg and HyperFrames come from the resources.
 
 The engine owns only its database (settings, license, job queue, logs). Every result is a file in the workspace.
@@ -53,7 +53,8 @@ def init(workspace=None, resources=None, port=None, auth=True, data=None):
         DIST = RESOURCES / "ui"
         AUTH_CONFIG = RESOURCES / "supabase.config.json"
         LICENSE_KEY = RESOURCES / "license_public_key.pem"
-        ROOT = Path(workspace).resolve() if workspace else Path.home() / "Documents" / "BluxTech Studio"
+        # Documents\CreativeStudio (Documents\BluxTech Studio until 0.1.8: environment.init_workspace moves it)
+        ROOT = Path(workspace).resolve() if workspace else Path.home() / "Documents" / "CreativeStudio"
         if not data:
             # beside the WebView2 profile, under Tauri's identifier: never inside the install dir, which is
             # %LOCALAPPDATA%\BluxTech Studio (the same name as the dev data dir above)

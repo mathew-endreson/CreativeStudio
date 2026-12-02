@@ -127,12 +127,30 @@ def _junction(link: Path, target: Path):
         os.symlink(target, link, target_is_directory=True)
 
 
+OLD_WORKSPACE = Path.home() / "Documents" / "BluxTech Studio"      # the workspace's name until 0.1.8
+
+
+def move_old_workspace():
+    """0.1.9: the workspace is Documents\\CreativeStudio. A PC that still has Documents\\BluxTech Studio and no new
+    folder gets the old one renamed in place (same drive, so the projects, renders and the picture library move
+    at once and nothing is copied). Both present: the new one is used and the old one is left alone."""
+    new = config.ROOT
+    if new.exists() or not OLD_WORKSPACE.is_dir() or new.parent != OLD_WORKSPACE.parent:
+        return
+    try:
+        OLD_WORKSPACE.rename(new)
+        print(f"workspace moved: {OLD_WORKSPACE} -> {new}", flush=True)
+    except OSError as e:                                   # in use, or another drive: a new workspace starts empty
+        print(f"workspace not moved ({e}): {new} starts empty, {OLD_WORKSPACE} is kept", flush=True)
+
+
 def init_workspace():
     """installed mode: the workspace laid out like the project root. The skill is ours (replaced on every new app
     version); _hyperframes holds the user's work and is only ever added to."""
     if config.MODE != "installed":
         return
     res = config.RESOURCES
+    move_old_workspace()
     config.ROOT.mkdir(parents=True, exist_ok=True)
     config.HF.mkdir(exist_ok=True)
     (config.ROOT / "Projects").mkdir(exist_ok=True)

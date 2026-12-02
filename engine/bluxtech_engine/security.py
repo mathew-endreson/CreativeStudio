@@ -37,7 +37,7 @@ def allowed(request):
 
 async def middleware(request, call_next):
     if not allowed(request):
-        return JSONResponse({"detail": "not authorized: open BluxTech Studio through the app (or its boot link)"},
+        return JSONResponse({"detail": "not authorized: open CreativeStudio through the app (or its boot link)"},
                             status_code=401)
     return await call_next(request)
 

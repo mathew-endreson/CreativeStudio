@@ -275,9 +275,16 @@ C++ runtime, the skills and the license key.
    back, unchanged, with "Back to House orange".
 4. The editing steps run on Claude through an Anthropic API key: the Setup screen asks for it (or Settings → Claude
    later). The key is sealed to the Windows user with DPAPI. Without a key the app opens but no edit can start.
-5. Work lands in `Documents\BluxTech Studio` (projects, cutouts, renders; the finished ads in each project's own Ads
+5. Work lands in `Documents\CreativeStudio` (projects, cutouts, renders; the finished ads in each project's own Ads
    folder); settings, license and the job log in `%LOCALAPPDATA%\com.bluxtech.studio\engine`. Uninstalling from
-   Apps & Features leaves both in place.
+   Apps & Features leaves both in place. (Up to 0.1.8 the folder was `Documents\BluxTech Studio`: the first start
+   of a newer version renames it in place when the new folder does not exist yet, so nothing is copied or lost.)
+
+The installer's look: `installer/make_icon.py` draws the app icon source (`desktop/app-icon.png`, the C monogram
+with the purple dot on the dark tile; `--preview` writes a sheet at Windows' sizes) and `npm run tauri -- icon
+app-icon.png` in `desktop/` writes every size into `src-tauri/icons/`; `installer/make_installer_art.py` draws
+the installer's header and side bitmaps (`desktop/src-tauri/installer/*.bmp`), and the welcome and finish texts
+in English, French and Arabic live in `desktop/src-tauri/installer/hooks.nsh`.
 
 Known limits on a customer PC: no ChatGPT / Codex drawing tool, so the ads use the library as the user filled it
 (missing pictures are not drawn; the drawing cap is forced to 0, and every idea with no picture is listed after a
