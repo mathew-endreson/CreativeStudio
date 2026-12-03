@@ -35,23 +35,45 @@ export function Row({ label, hint, children }: { label: string; hint?: string; c
 }
 
 const input = field;
+// the default labels sum up the engine's per-step defaults (stages.STAGE_MODELS and each Stage's effort); the
+// Advanced rows show each step's exact default from the engine
 const MODELS = [
-  { id: "", label: "Default (recommended)" },
+  { id: "", label: "Default (recommended): Sonnet, Opus for the Darija" },
   { id: "opus", label: "Opus — best quality" },
   { id: "sonnet", label: "Sonnet — faster and cheaper" },
   { id: "haiku", label: "Haiku — fastest" },
 ];
 const EFFORTS = [
-  { id: "", label: "Default" },
+  { id: "", label: "Default (recommended): medium, low for analysis changes and asset plans" },
   { id: "low", label: "Low — quick passes" },
   { id: "medium", label: "Medium" },
   { id: "high", label: "High — more careful" },
   { id: "xhigh", label: "Very high" },
   { id: "max", label: "Maximum — slowest, costs the most" },
 ];
+/** What a step runs on when the settings leave it to the app (the engine's /api/settings `stages`). */
+type StageDefault = { name: string; title: string; model: string | null; effort: string | null };
+/** The settings this screen reads beyond api.ts' Settings: the per-step choices (Advanced). */
+type SettingsX = SettingsT & {
+  stage_models?: Record<string, string>;
+  stage_efforts?: Record<string, string>;
+  stages?: StageDefault[];
+  /** a fix attempt (the step's file failed the app's check): null = the step's own */
+  fix_model?: string | null;
+  fix_effort?: string | null;
+};
+const modelName = (id: string | null | undefined) => (id ? (MODELS.find((m) => m.id === id)?.label.split(" — ")[0] ?? id) : "the runner's default");
+/** `map` with `key` set to `value`, or without `key` when `value` is empty (= Default). */
+const withChoice = (map: Record<string, string> | undefined, key: string, value: string) => {
+  const out = { ...(map ?? {}) };
+  if (value) out[key] = value;
+  else delete out[key];
+  return out;
+};
 
 export default function Settings({ info, reloadApp, update }: { info: AppInfo; reloadApp: () => void; update?: UpdateCheck | null }) {
-  const [s, setS] = useState<SettingsT | null>(null);
+  const [s, setS] = useState<SettingsX | null>(null);
+  const [advanced, setAdvanced] = useState(false);
   const [env, setEnv] = useState<EnvCheck | null>(null);
   const [lib, setLib] = useState<Library | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -63,7 +85,7 @@ export default function Settings({ info, reloadApp, update }: { info: AppInfo; r
     api.environment().then(setEnv).catch(() => {});
     api.library().then(setLib).catch(() => {});
   }, []);
-  const save = (patch: Partial<Omit<SettingsT, "runner">> & { runner?: "cli" | "sdk" | null }, what?: string) =>
+  const save = (patch: Partial<Omit<SettingsX, "runner">> & { runner?: "cli" | "sdk" | null }, what?: string) =>
     api
       .saveSettings(patch as any)
       .then((x) => {
@@ -77,6 +99,7 @@ export default function Settings({ info, reloadApp, update }: { info: AppInfo; r
   const lic = info.license;
   const codexOk = env?.items.find((i) => i.id === "codex")?.ok ?? false;
   const knownModel = MODELS.some((m) => m.id === (s.model ?? ""));
+  const stageChoices = [...Object.values(s.stage_models ?? {}), ...Object.values(s.stage_efforts ?? {})].filter(Boolean).length;
   const auth = env?.claude ?? info.claude;
   const signedIn = !!auth?.signed_in;
   const claudeReady = s.runner === "sdk" ? s.has_api_key : !!info.tools.claude && signedIn;
@@ -171,7 +194,7 @@ export default function Settings({ info, reloadApp, update }: { info: AppInfo; r
             </div>
             {!claudeReady && <div className="mt-1.5 text-[12px] text-warn">{s.runner === "sdk" ? "No edit can start until a key is saved." : info.tools.claude ? "Claude Code is not signed in on this PC: click Sign in to Claude Code, or save an API key." : "Claude Code is missing on this PC: reinstall the app, or save an API key."}</div>}
           </Row>
-          <Row label="Model" hint="Which Claude model plans the ads. The default follows the runner's current best.">
+          <Row label="Model" hint="Which Claude model plans the ads. The default picks one per step (see Advanced); a choice here applies to every step.">
             <div className="flex flex-wrap items-center gap-2">
               <select className={input} value={knownModel ? (s.model ?? "") : "custom"} onChange={(e) => save({ model: e.target.value === "custom" ? (s.model ?? "") : e.target.value || null }, "model")}>
                 {MODELS.map((m) => (
@@ -193,6 +216,65 @@ export default function Settings({ info, reloadApp, update }: { info: AppInfo; r
               ))}
             </select>
           </Row>
+          <Row label="Advanced: per stage" hint="A model and an effort for one step only. A step's Default is the choice above, else its own.">
+            <div className="flex flex-wrap items-center gap-2">
+              <Button small variant="ghost" onClick={() => setAdvanced(!advanced)}>
+                {advanced ? "Hide the steps" : "Show the steps"}
+              </Button>
+              {stageChoices > 0 && <span className="text-[12px] text-ink-3">{stageChoices} choice{stageChoices === 1 ? "" : "s"} set</span>}
+            </div>
+          </Row>
+          {advanced &&
+            (s.stages ?? []).map((st) => {
+              const model = s.stage_models?.[st.name] ?? "";
+              const effort = s.stage_efforts?.[st.name] ?? "";
+              return (
+                <Row key={st.name} label={st.title} hint={`Default: ${modelName(s.model || st.model)} · ${s.effort || st.effort || "the runner's effort"}`}>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <select className={input} value={model} onChange={(e) => save({ stage_models: withChoice(s.stage_models, st.name, e.target.value) }, `the model of ${st.title.toLowerCase()}`)} aria-label={`${st.title}: model`}>
+                      <option value="">Default</option>
+                      {MODELS.slice(1).map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.label}
+                        </option>
+                      ))}
+                      {model && !MODELS.some((m) => m.id === model) && <option value={model}>{model}</option>}
+                    </select>
+                    <select className={input} value={effort} onChange={(e) => save({ stage_efforts: withChoice(s.stage_efforts, st.name, e.target.value) }, `the effort of ${st.title.toLowerCase()}`)} aria-label={`${st.title}: effort`}>
+                      <option value="">Default</option>
+                      {EFFORTS.slice(1).map((x) => (
+                        <option key={x.id} value={x.id}>
+                          {x.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </Row>
+              );
+            })}
+          {advanced && (
+            <Row label="Fixes after a failed check" hint="When the file a step writes fails the app's check, Claude corrects it in the same session, at most twice. Recommended: Sonnet, low.">
+              <div className="flex flex-wrap items-center gap-2">
+                <select className={input} value={s.fix_model ?? ""} onChange={(e) => save({ fix_model: e.target.value || null }, "the model of fixes")} aria-label="Fixes: model">
+                  <option value="">Same as the step</option>
+                  {MODELS.slice(1).map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.label}
+                    </option>
+                  ))}
+                  {s.fix_model && !MODELS.some((m) => m.id === s.fix_model) && <option value={s.fix_model}>{s.fix_model}</option>}
+                </select>
+                <select className={input} value={s.fix_effort ?? ""} onChange={(e) => save({ fix_effort: e.target.value || null }, "the effort of fixes")} aria-label="Fixes: effort">
+                  <option value="">Same as the step</option>
+                  {EFFORTS.slice(1).map((x) => (
+                    <option key={x.id} value={x.id}>
+                      {x.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </Row>
+          )}
           <Row label="Spending limit per run" hint="A run stops when it reaches this amount (API key runner). A typical ad costs 3 to 5 dollars.">
             <label className="flex items-center gap-1.5">
               $<input type="number" step="0.5" min={0.5} max={50} className={cx(input, "num w-[100px]")} defaultValue={s.max_budget_usd} onBlur={(e) => save({ max_budget_usd: Number(e.target.value) }, "the spending limit")} aria-label="Spending limit per run in dollars" />

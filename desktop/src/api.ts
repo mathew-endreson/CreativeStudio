@@ -47,7 +47,8 @@ export type Usage = {
   turns: number;
   input_tokens: number;
   output_tokens: number;
-  cost_usd: number;
+  cost_usd: number;      // what the CLI reported: a resumed session's figure includes its earlier runs
+  run_cost_usd: number;  // each run's own list cost, summed: the real spend
   seconds: number;
   gpt_drawings: number;
   last: { stage: string; at: string; model?: string; five_hour_utilization?: number | null; runner?: string } | null;

@@ -331,7 +331,7 @@ function Editor({ slug, openJob }: { slug: string; openJob: (id: number) => void
             <h1 className="truncate text-[17px] leading-tight font-semibold tracking-tight">{f.name}</h1>
             <div className="num truncate text-[12px] text-ink-3" dir="auto">
               {basename(f.footage)} · {dur ? `${tc(dur, fps)} · ${fps} fps` : "probing…"} · Claude {f.usage.claude_runs} run{f.usage.claude_runs === 1 ? "" : "s"}
-              {f.usage.cost_usd ? ` · $${f.usage.cost_usd.toFixed(2)}` : ""}
+              {f.usage.run_cost_usd ? ` · $${f.usage.run_cost_usd.toFixed(2)}` : ""}
             </div>
           </div>
         </div>

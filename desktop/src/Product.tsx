@@ -55,7 +55,7 @@ export default function Product({ slug, tab, mid, openJob }: { slug: string; tab
               </Status>
               <span>
                 Claude {p.usage.claude_runs} run{p.usage.claude_runs === 1 ? "" : "s"}
-                {p.usage.claude_runs > 0 && ` · $${p.usage.cost_usd.toFixed(2)}`}
+                {p.usage.claude_runs > 0 && ` · $${p.usage.run_cost_usd.toFixed(2)}`}
               </span>
               {p.usage.gpt_drawings > 0 && <span>{p.usage.gpt_drawings} GPT drawings</span>}
               {p.todo.map((t) => (
