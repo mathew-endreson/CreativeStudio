@@ -7,7 +7,7 @@ from typing import Callable
 
 from pydantic import ValidationError
 
-from . import assetlib, config, schemas, store
+from . import analyze_prep, assetlib, config, schemas, store
 
 # Tools: files, python, ffmpeg / ffprobe, and the HyperFrames CLI. Nothing else, and no permission bypass.
 FILES = ["Read", "Write", "Edit", "Glob", "Grep"]
@@ -73,13 +73,14 @@ def analyze_context(d, P, args):
     keys = store.source_keys(P)
     src = store.rel(d)
     rows = []
+    prep = analyze_prep.load(d)                             # work/look/prepared.json, made by the stage's before
     for k in keys:
         s, scan = P["sources"][k], store.jload(d / "work" / f"scan_{k}.json") or {}
         rows.append(f"- `{k}`" + (f" ({s['label']})" if s.get("label") else "")
                     + f": {s.get('file') or s.get('copy')}, {scan.get('duration')} s, {scan.get('frames')} frames. "
                     + f"Copy `{src}/{store.B.copy_path(d, P, k).name}`, transcript `{src}/work/{k}_words.json`, "
                     + f"scan `{src}/work/scan_{k}.json`, contact sheet `{src}/work/sheet_{k}.jpg`"
-                    + (f". Note: {s['note']}" if s.get("note") else ""))
+                    + (f". Note: {s['note']}" if s.get("note") else "") + analyze_prep.text(prep, src, k))
     known = []
     for x in P.get("offers") or []:
         known.append(f"- offer: {x.get('label')}" + (f" ({x['note']})" if x.get("note") else ""))
@@ -265,7 +266,7 @@ STAGES = {
         name="analyze", title="Analyze the sources",
         output=lambda d, args: Path(d) / "analysis.json",
         context=analyze_context, validate=analyze_validate, schema=schemas.Analysis,
-        allowed=FILES + PY + FF, effort="medium"),
+        allowed=FILES + PY + FF, before=analyze_prep.prepare, effort="medium"),
     "amend": Stage(
         name="amend", title="Change the analysis",
         output=lambda d, args: Path(d) / "analysis.json",
