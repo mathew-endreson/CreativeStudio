@@ -88,7 +88,9 @@ def init(workspace=None, resources=None, port=None, auth=True, data=None):
 def settings():
     """The shape camel-studio's modules expect: the Claude model/effort and the queue limits."""
     from . import settings as S
-    return {"claude": {"model": S.get("model"), "effort": S.get("effort")},
+    return {"claude": {"model": S.get("model"), "effort": S.get("effort"),
+                       "stage_models": dict(S.get("stage_models") or {}), "stage_efforts": dict(S.get("stage_efforts") or {}),
+                       "fix_model": S.get("fix_model"), "fix_effort": S.get("fix_effort")},
             "limits": S.get("limits") or {"heavy": 1, "claude": 2, "light": 3}}
 
 
@@ -160,6 +162,7 @@ def codex_bin():
 
 def child_env(extra=None):
     env = {**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONUNBUFFERED": "1", "PYTHONUTF8": "1"}
+    env.setdefault("BASH_MAX_OUTPUT_LENGTH", "12000")   # claude: a tool result lands in context and is re-sent every turn
     dirs = tool_dirs()
     if dirs:
         env["PATH"] = os.pathsep.join([str(d) for d in dirs] + [env.get("PATH", "")])

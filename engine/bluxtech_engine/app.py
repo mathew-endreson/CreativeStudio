@@ -152,6 +152,11 @@ def put_settings(body: dict = Body(...)):
                "limits": lambda v: isinstance(v, dict) and all(k in ("heavy", "claude", "light") and isinstance(x, int) and 1 <= x <= 4 for k, x in v.items()),
                "gpt_cap": lambda v: isinstance(v, int) and 0 <= v <= 10, "auto_render": lambda v: isinstance(v, bool),
                "auto_update_check": lambda v: isinstance(v, bool)}
+    names, efforts = {s.name for s in stages.STAGES.values()}, (None, "low", "medium", "high", "xhigh", "max")
+    allowed.update({   # Settings > Advanced: per stage, keyed by stage name
+        "stage_models": lambda v: isinstance(v, dict) and all(k in names and (x is None or isinstance(x, str)) for k, x in v.items()),
+        "stage_efforts": lambda v: isinstance(v, dict) and all(k in names and x in efforts for k, x in v.items()),
+        "fix_model": lambda v: v is None or isinstance(v, str), "fix_effort": lambda v: v in efforts})
     for k, v in body.items():
         if k not in allowed:
             raise HTTPException(400, f"unknown setting {k}")

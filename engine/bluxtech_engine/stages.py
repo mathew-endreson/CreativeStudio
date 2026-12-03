@@ -30,6 +30,8 @@ class Stage:
     finish: Callable = None     # (src dir, product, mixes, parsed, args) -> dict: the app's mechanical follow-up
     load: Callable = None       # (slug) -> (dir, product, mixes); default store.product
     own_session: bool = False   # a new Claude session for each job, not the product's shared one
+    effort: str = None          # the effort the stage runs at when Settings leaves it to the app (None = the CLI's default)
+    model: str = None           # the model, likewise (filled from STAGE_MODELS below)
 
 
 def render(name, ctx):
@@ -246,17 +248,29 @@ def clear_staging(d, args):
         p.unlink()                                          # the app's own staging file from the last round
 
 
+# The model each stage runs on when Settings leave it to the app, by stage name (darija covers darija_fresh). CLI
+# aliases, so they follow the CLI's current versions. List prices per 1M tokens (input / output / cache read): Opus
+# $4 / $20 / $0.20, Sonnet half that, Haiku $0.10 / $0.50 / $0.01. The Darija wording is the riskiest part of an ad:
+# it keeps Opus. amend and fix are short, checked edits of a file: Haiku once it is validated on them.
+# Every stage also names its effort in its Stage(...): the operator's personal Claude settings (an effortLevel of
+# xhigh, say) must never decide a headless run.
+STAGE_MODELS = {
+    "analyze": "sonnet", "amend": "sonnet", "propose": "sonnet", "graphics": "sonnet",
+    "fix": "sonnet", "revise": "sonnet", "fresh": "sonnet",
+    "darija": "opus",
+}
+
 STAGES = {
     "analyze": Stage(
         name="analyze", title="Analyze the sources",
         output=lambda d, args: Path(d) / "analysis.json",
         context=analyze_context, validate=analyze_validate, schema=schemas.Analysis,
-        allowed=FILES + PY + FF),
+        allowed=FILES + PY + FF, effort="medium"),
     "amend": Stage(
         name="amend", title="Change the analysis",
         output=lambda d, args: Path(d) / "analysis.json",
         context=amend_context, validate=analyze_validate, schema=schemas.Analysis,
-        allowed=FILES + PY + FF),
+        allowed=FILES + PY + FF, effort="low"),
     # propose, graphics, fix and revise run in a session of their own (own_session): the product's shared session
     # carries analyze's whole history (hundreds of messages, up to 83 contact sheets and frame strips), which made
     # every later turn 300k-440k tokens instead of 20k-80k and cost 5-15x more per token (Nov 2026 logs: "plan the
@@ -266,7 +280,7 @@ STAGES = {
         name="propose", title="Propose ads",
         output=lambda d, args: Path(d) / "work" / "proposed.json",
         context=propose_context, validate=propose_validate, schema=schemas.Proposed,
-        allowed=FILES + PY + FF, before=clear_staging, finish=propose_finish, own_session=True),
+        allowed=FILES + PY + FF, before=clear_staging, finish=propose_finish, own_session=True, effort="medium"),
 }
 
 
@@ -279,9 +293,19 @@ def _register_darija(STAGES):
     from . import darija, fresh
     common = dict(title="Correct the Darija", output=lambda d, args: darija.fixed_file(d, args),
                   context=darija.stage_context, validate=darija.stage_validate, schema=darija.DarijaFixes,
-                  allowed=FILES + PY, before=darija.stage_before, finish=darija.stage_finish, own_session=True)
+                  allowed=FILES + PY, before=darija.stage_before, finish=darija.stage_finish, own_session=True, effort="medium")
     STAGES["darija"] = Stage(name="darija", **common)
     STAGES["darija_fresh"] = Stage(name="darija", load=fresh.load, **common)
 
 
 _register_darija(STAGES)
+for _stage in STAGES.values():
+    _stage.model = _stage.model or STAGE_MODELS.get(_stage.name)
+
+
+def defaults():
+    """The stages as Settings > Advanced lists them, one per name, with what they run on by default."""
+    out = {}
+    for s in STAGES.values():
+        out.setdefault(s.name, {"name": s.name, "title": s.title, "model": s.model, "effort": s.effort})
+    return list(out.values())

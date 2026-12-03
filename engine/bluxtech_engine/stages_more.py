@@ -399,19 +399,19 @@ def register(STAGES):
         name="graphics", title="Plan the assets",
         output=lambda d, args: beats_file(d, store.product(Path(d).name[:-4])[1]),
         context=graphics_context, validate=beats_validate, schema=SM.BeatsFile,
-        allowed=FILES + PY + FF, own_session=True)
+        allowed=FILES + PY + FF, own_session=True, effort="low")
     STAGES["fix"] = Stage(
         name="fix", title="Fix a mix",
         output=lambda d, args: beats_file(d, store.product(Path(d).name[:-4])[1]),
         context=fix_context, validate=fix_validate, schema=SM.BeatsFile,
-        allowed=FILES + PY + FF + HYPER, own_session=True)
+        allowed=FILES + PY + FF + HYPER, own_session=True, effort="medium")
     STAGES["revise"] = Stage(
         name="revise", title="Revise an ad",
         output=lambda d, args: config.HF / args["id"] / ".work" / "revision.json",
         context=revise_context, validate=revise_validate, schema=SM.Revision,
-        allowed=FILES + PY + FF + HYPER, before=clear_revision, own_session=True)
+        allowed=FILES + PY + FF + HYPER, before=clear_revision, own_session=True, effort="medium")
     STAGES["fresh"] = Stage(
         name="fresh", title="Fresh edit",
         output=lambda proj, args: Path(proj) / ".work" / "fresh_result.json",
         context=fresh_context, validate=fresh_validate, schema=SM.FreshResult,
-        allowed=FILES + PY + FF + HYPER, load=fresh.load, finish=fresh_finish)
+        allowed=FILES + PY + FF + HYPER, load=fresh.load, finish=fresh_finish, effort="medium")

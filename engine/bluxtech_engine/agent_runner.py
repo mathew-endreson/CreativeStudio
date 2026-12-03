@@ -21,16 +21,16 @@ from .jobs import JobFailed
 USAGE_KEYS = ("input_tokens", "output_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")
 
 
-def one_run(ctx, stage, prompt, sid, resume, add_dirs):
+def one_run(ctx, stage, prompt, sid, resume, add_dirs, fix=False):
     """One Agent SDK session turn. Returns (run, result) like the cli runner, or None when the session to resume
-    is gone (the caller starts a new one)."""
-    from .claude_runner import SYSTEM, one_line, result_text, tool_line
+    is gone (the caller starts a new one). fix: a fix attempt, with Settings' fix_model / fix_effort (pick)."""
+    from .claude_runner import SYSTEM, billing, one_line, pick, result_text, tool_line
 
     key = settings.api_key()
     if not key:
         raise JobFailed("no Anthropic API key: add one in Settings (the API-key runner needs it), or switch the "
                         "runner to your Claude Code login")
-    cfg = config.settings()["claude"]
+    model, effort = pick(stage, fix)
 
     async def deny(tool, inp, context):
         return PermissionResultDeny(message=f"{tool} is not on this stage's list in BluxTech Studio", interrupt=False)
@@ -42,21 +42,24 @@ def one_run(ctx, stage, prompt, sid, resume, add_dirs):
         permission_mode="acceptEdits", can_use_tool=deny,
         system_prompt={"type": "preset", "preset": "claude_code", "append": SYSTEM},
         setting_sources=["project"], strict_mcp_config=True,
-        model=cfg.get("model") or None, effort=cfg.get("effort") or None,
+        model=model, effort=effort,
         max_turns=settings.get("max_turns"), max_budget_usd=settings.get("max_budget_usd"),
         env={"ANTHROPIC_API_KEY": key, "PYTHONIOENCODING": "utf-8", "PYTHONUTF8": "1", "PYTHONUNBUFFERED": "1",
+             "BASH_MAX_OUTPUT_LENGTH": "12000",      # a tool result lands in context and is re-sent every turn
              "CLAUDE_AGENT_SDK_CLIENT_APP": "bluxtech-studio", "PATH": env["PATH"]},
         stderr=lambda line: ctx.log("out", line.rstrip()) if line.strip() else None,
         **({"resume": sid} if resume else {"session_id": sid}),
     )
-    state = {"result": None, "model": None, "limit": None, "tools": None}
+    state = {"result": None, "model": None, "limit": None, "tools": None, "init": None}
 
     def handle(m):
         if isinstance(m, SystemMessage):
             if m.subtype == "init":
-                state["model"] = m.data.get("model")
+                state["model"], state["init"] = m.data.get("model"), m.data
+                fast = m.data.get("fast_mode_state")
                 ctx.log("sys", f"session {m.data.get('session_id')}  model {m.data.get('model')}  "
-                               f"tools {', '.join(m.data.get('tools') or [])}")
+                               f"tools {', '.join(m.data.get('tools') or [])}  skills {', '.join(m.data.get('skills') or []) or '-'}"
+                               + (f"  fast mode {fast}" if fast not in (None, "off") else ""))
             elif m.subtype:
                 ctx.log("sys", f"{m.subtype}: {one_line(m.data, 300)}")
         elif isinstance(m, AssistantMessage):
@@ -122,7 +125,9 @@ def one_run(ctx, stage, prompt, sid, resume, add_dirs):
     run = {"stage": stage.name, "job": ctx.id, "session_id": r.session_id or sid, "turns": r.num_turns,
            "duration_ms": r.duration_ms, "cost_usd": r.total_cost_usd, "model": state["model"], "is_error": bool(r.is_error),
            "usage": {k: usage.get(k) for k in USAGE_KEYS}, "five_hour_utilization": None, "runner": "sdk",
-           "denied": [one_line(x, 300) for x in (r.permission_denials or [])], "subtype": r.subtype}
+           "denied": [one_line(x, 300) for x in (r.permission_denials or [])], "subtype": r.subtype,
+           "model_arg": model, "effort": effort, "resumed": bool(resume),
+           **billing(state["init"], usage, r.model_usage)}
     tokens_in = sum(v or 0 for k, v in run["usage"].items() if k != "output_tokens")
     run["ctx_per_turn"] = round(tokens_in / run["turns"]) if run.get("turns") else None     # see claude_runner
     ctx.log("usage", f"{run['turns']} turns, {round((run['duration_ms'] or 0) / 1000)} s, "

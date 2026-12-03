@@ -267,16 +267,89 @@ def studio_update(d, fn):
 
 
 def record_run(d, run):
+    """Append a Claude run to studio.json. Sets run["run_cost_usd"], the run's own list cost (see own_share)."""
     def add(st):
-        st.setdefault("runs", []).append({**run, "at": time.strftime("%Y-%m-%dT%H:%M:%S")})
+        runs = st.setdefault("runs", [])
+        prev = next((r for r in reversed(runs) if r.get("session_id") == run.get("session_id")), None)
+        run["run_cost_usd"] = own_share(prev, run)[0]
+        runs.append({**run, "at": time.strftime("%Y-%m-%dT%H:%M:%S")})
     return studio_update(d, add)
+
+
+def own_share(prev, run):
+    """(list cost, per-model usage or None) that `run` itself added. A run that resumes a session gets the session's
+    totals so far from the CLI: its total_cost_usd and modelUsage carry the session's earlier runs, while its usage
+    and num_turns are its own (Nov 2026 logs: every resumed run reported the previous run's figure plus the price of
+    its own tokens, to the cent). So subtract what `prev`, the last recorded run of the same session, reported.
+    A figure that does not fit that (lower, or tokens that match this run alone) means the CLI started the count
+    over: it is the run's own. None for the per-model usage when it cannot be split (prev was logged without it)."""
+    cost, mu = run.get("cost_usd") or 0, run.get("model_usage")
+    if not prev:
+        return round(cost, 4), mu
+    before, pmu = prev.get("cost_usd") or 0, prev.get("model_usage")
+    if cost + 1e-6 < before:
+        return round(cost, 4), mu
+    if mu and pmu:
+        tok = lambda m: sum(x.get(k) or 0 for x in m.values() for k in ("input", "cache_read", "cache_write"))
+        mine = sum((run.get("usage") or {}).get(k) or 0 for k in
+                   ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"))
+        if abs(tok(mu) - mine) < abs(tok(mu) - tok(pmu) - mine):
+            return round(cost, 4), mu
+        mu = {m: {k: max(0, (x.get(k) or 0) - ((pmu.get(m) or {}).get(k) or 0)) for k in x} for m, x in mu.items()}
+    elif mu:
+        mu = None
+    return round(cost - before, 4), mu
+
+
+BREAKDOWN_KEYS = ("input", "output", "cache_read", "cache_write")
+
+
+def breakdown(runs):
+    """{"by_stage": ..., "by_model": ...}: runs, tokens and the list cost each run added (own_share), per stage and
+    per model. `runs` in the order they were recorded (a session's earlier runs first)."""
+    by_stage, by_model, last = {}, {}, {}
+    for r in runs:
+        cost, mu = own_share(last.get(r.get("session_id")), r)
+        last[r.get("session_id")] = r
+        u = r.get("usage") or {}
+        tokens = dict(zip(BREAKDOWN_KEYS, (u.get(k) or 0 for k in ("input_tokens", "output_tokens",
+                                                                   "cache_read_input_tokens", "cache_creation_input_tokens"))))
+        s = by_stage.setdefault(r.get("stage") or "?", {"runs": 0, "turns": 0, "cost_usd": 0.0, "reported_cost_usd": 0.0,
+                                                         "fixes": 0, "fixes_cost_usd": 0.0, **dict.fromkeys(BREAKDOWN_KEYS, 0)})
+        s["runs"] += 1
+        if (r.get("attempt") or 1) > 1:                     # a fix attempt (logged since attempts are numbered)
+            s["fixes"] += 1
+            s["fixes_cost_usd"] += cost
+        s["turns"] += r.get("turns") or 0
+        s["cost_usd"] += cost
+        s["reported_cost_usd"] += r.get("cost_usd") or 0
+        for k in BREAKDOWN_KEYS:
+            s[k] += tokens[k]
+        # runs logged before modelUsage was recorded: their own cost and tokens, under the model the init event named
+        for m, x in (mu or {r.get("model") or "?": {**tokens, "cost_usd": cost}}).items():
+            b = by_model.setdefault(m, {"runs": 0, "cost_usd": 0.0, **dict.fromkeys(BREAKDOWN_KEYS, 0)})
+            b["runs"] += 1
+            b["cost_usd"] += x.get("cost_usd") or 0
+            for k in BREAKDOWN_KEYS:
+                b[k] += x.get(k) or 0
+    for s in by_stage.values():
+        s["ctx_per_turn"] = round((s["input"] + s["cache_read"] + s["cache_write"]) / s["turns"]) if s["turns"] else None
+    for x in (*by_stage.values(), *by_model.values()):
+        for k in ("cost_usd", "reported_cost_usd", "fixes_cost_usd"):
+            if k in x:
+                x[k] = round(x[k], 2)
+    return {"by_stage": by_stage, "by_model": by_model}
 
 
 def usage(st):
     runs = st.get("runs", [])
     tok = lambda k: sum((r.get("usage") or {}).get(k, 0) or 0 for r in runs)
+    parts = breakdown(runs)
     return {"claude_runs": len(runs), "turns": sum(r.get("turns") or 0 for r in runs),
             "input_tokens": tok("input_tokens") + tok("cache_creation_input_tokens") + tok("cache_read_input_tokens"),
             "output_tokens": tok("output_tokens"), "cost_usd": round(sum(r.get("cost_usd") or 0 for r in runs), 2),
             "seconds": round(sum(r.get("duration_ms") or 0 for r in runs) / 1000),
-            "gpt_drawings": len(st.get("gpt_drawings", [])), "last": runs[-1] if runs else None}
+            "gpt_drawings": len(st.get("gpt_drawings", [])), "last": runs[-1] if runs else None,
+            # cost_usd above sums what the CLI reported, which counts a resumed session's earlier runs again;
+            # run_cost_usd sums each run's own share
+            "run_cost_usd": round(sum(s["cost_usd"] for s in parts["by_stage"].values()), 2), **parts}

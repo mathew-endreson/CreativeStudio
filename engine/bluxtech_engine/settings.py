@@ -15,8 +15,12 @@ _db = None
 
 DEFAULTS = {
     "runner": None,                 # None = automatic: the Claude Code sign-in, else the API key (see runner())
-    "model": None,                  # None = the CLI's / SDK's default
-    "effort": None,
+    "model": None,                  # None = each stage's own (stages.STAGE_MODELS); a value applies to every stage
+    "effort": None,                 # None = each stage's own (Stage.effort)
+    "stage_models": {},             # {stage name: model}: Settings > Advanced, beats `model` for that stage
+    "stage_efforts": {},            # {stage name: effort}, likewise
+    "fix_model": "sonnet",          # a fix attempt (the stage's file failed the app's check): first in line; None = the stage's
+    "fix_effort": "low",
     "max_budget_usd": 10.0,          # per headless run (sdk runner)
     "max_turns": 120,
     "limits": {"heavy": 1, "claude": 2, "light": 3},
@@ -70,6 +74,8 @@ def public():
             out[k] = json.loads(v)
     out["runner"] = runner()
     out["runner_choice"] = get("runner") or "auto"
+    from . import stages
+    out["stages"] = stages.defaults()           # what each stage runs on when the settings leave it to the app
     out["has_api_key"] = bool(api_key())
     out["api_key_source"] = "settings" if get_secret("anthropic_api_key") else ("env" if os.environ.get("ANTHROPIC_API_KEY") else None)
     return out
