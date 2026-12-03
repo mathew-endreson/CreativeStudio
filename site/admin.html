@@ -30,12 +30,32 @@
           <input id="password" type="password" autocomplete="current-password" required />
           <div class="row" style="margin-top: 18px">
             <button class="btn primary" type="submit">Sign in</button>
-            <span id="login-msg" class="muted" role="status"></span>
           </div>
         </form>
+        <div id="login-msg" class="note hidden" style="margin-top: 14px" role="status"></div>
       </section>
 
       <section id="panel" class="hidden">
+        <div class="glass card" style="margin-bottom: 14px">
+          <div class="row" style="justify-content: space-between; margin-bottom: 14px">
+            <h2 style="margin: 0">Overview</h2>
+            <span id="latest-note" class="muted"></span>
+          </div>
+          <div id="stats" class="stats" role="group" aria-label="Users by status (click to filter the list)"></div>
+          <div class="two">
+            <div>
+              <h3 class="sub">PCs by app version</h3>
+              <div id="versions" class="meter num"></div>
+              <p id="versions-empty" class="tiny hidden" style="margin: 0">No PC has activated yet.</p>
+            </div>
+            <div>
+              <h3 class="sub">Downloads per version</h3>
+              <div id="downloads" class="kv num"></div>
+              <p id="downloads-note" class="tiny" style="margin: 6px 0 0">Counted by GitHub on the installer of each release.</p>
+            </div>
+          </div>
+        </div>
+
         <div class="glass card" style="margin-bottom: 14px">
           <h2 style="margin: 0 0 4px">Add a user</h2>
           <p class="muted" style="margin: 0 0 16px">The account is confirmed at once. The password is shown once; give it to the user with the download link. Plan "pro" licenses them now; "trial" leaves the app's own trial to the first sign-in.</p>
@@ -54,21 +74,22 @@
           <div class="row" style="justify-content: space-between; margin-bottom: 10px">
             <h2 style="margin: 0">Users <span id="count" class="muted"></span></h2>
             <div class="row">
-              <input id="filter" type="search" placeholder="Filter by email" style="width: 220px" aria-label="Filter users" />
+              <input id="filter" type="search" placeholder="Filter by email or PC" style="width: 220px" aria-label="Filter users" />
               <button id="reload" class="btn small" type="button">Reload</button>
             </div>
           </div>
-          <div id="panel-msg" class="note hidden" role="status"></div>
+          <div id="panel-msg" class="note hidden" role="status" style="margin-bottom: 10px"></div>
           <div style="overflow-x: auto">
             <table>
-              <thead><tr><th>Email</th><th>License</th><th>Plan · ends</th><th>PCs</th><th>Last sign-in</th><th>Actions</th></tr></thead>
+              <thead><tr><th>User</th><th>Status</th><th>Plan · ends</th><th>PCs</th><th>Last sign-in</th><th>Actions</th></tr></thead>
               <tbody id="users"></tbody>
             </table>
           </div>
+          <p id="users-empty" class="muted hidden" style="margin: 14px 0 0">No user matches.</p>
         </div>
       </section>
     </main>
-    <footer><span>Admins see every account, its license and its PCs. Deleting a user removes the account, its license and its PCs for good.</span></footer>
+    <footer><span>Admins see every account, its license and its PCs. A PC's "last seen" is its last license check (the app checks at start and every two weeks). Deleting a user removes the account, its license and its PCs for good.</span></footer>
   </div>
   <script src="admin.js"></script>
 </body>

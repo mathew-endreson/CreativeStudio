@@ -1,21 +1,29 @@
-// The admin page: Supabase Auth sign-in (password grant, no library) and the `admin` Edge Function for everything
-// else. The access token lives in sessionStorage for this tab only.
+// The admin page: Supabase Auth sign-in (password grant, no library), the `admin` Edge Function for the users with
+// their licenses and PCs, and GitHub's public releases API for the downloads. The access token lives in
+// sessionStorage for this tab only.
 (function () {
   const cfg = window.CS_CONFIG;
   const FN = `${cfg.supabaseUrl}/functions/v1/admin`;
+  const REF = cfg.supabaseUrl.replace(/^https?:\/\//, "").split(".")[0];
+  const DAY = 86400000;
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   let token = sessionStorage.getItem("cs_admin_token") || "";
   let users = [];
+  let releases = null; // GitHub releases, newest first (null = not fetched yet)
+  let latest = ""; // the latest release's version, e.g. "0.1.9"
+  let statusFilter = "all";
 
-  function show(el, text, kind) {
+  function show(el, html, kind) {
     el.className = `note ${kind || ""}`;
-    el.innerHTML = text;
+    el.innerHTML = html;
     el.classList.remove("hidden");
   }
   function hide(el) {
     el.classList.add("hidden");
   }
+  // the message of an error, as HTML (an error made here may carry its own markup)
+  const msg = (e) => (e && e.html ? e.message : esc(e && e.message ? e.message : String(e)));
 
   async function signIn(email, password) {
     const r = await fetch(`${cfg.supabaseUrl}/auth/v1/token?grant_type=password`, {
@@ -39,6 +47,15 @@
       signOut();
       throw new Error("Your session ended. Sign in again.");
     }
+    if (r.status === 404) {
+      const e = new Error(
+        `The admin backend is not deployed on this Supabase project yet. On the build PC, in the bluxtech-studio folder, run ` +
+          `<code>npx supabase login</code> once, then <code>.\\installer\\deploy_supabase.ps1 -ProjectRef ${esc(REF)} -AdminEmail you@example.com</code> ` +
+          `with the email you sign in to the app with. It deploys the function, the tables and makes that account an admin.`
+      );
+      e.html = true;
+      throw e;
+    }
     if (!r.ok) throw new Error(body.message || `${action} failed (${r.status})`);
     return body;
   }
@@ -52,25 +69,149 @@
     $("who").textContent = "";
   }
 
+  // ---- time helpers
   const fmtDate = (s) => (s ? new Date(s).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }) : "–");
-  const tone = (st) => ({ active: "ok", trial: "ok", expired: "warn", suspended: "bad" }[st] || "");
+  function ago(s) {
+    if (!s) return "never";
+    const d = (Date.now() - new Date(s).getTime()) / DAY;
+    if (d < 1) return "today";
+    if (d < 2) return "yesterday";
+    if (d < 14) return `${Math.floor(d)} d ago`;
+    if (d < 60) return `${Math.floor(d / 7)} w ago`;
+    return fmtDate(s);
+  }
+  function ends(s) {
+    if (!s) return "no end";
+    const d = Math.ceil((new Date(s).getTime() - Date.now()) / DAY);
+    if (d < 0) return `ended ${fmtDate(s)}`;
+    if (d === 0) return "ends today";
+    return `ends ${fmtDate(s)} · ${d} d left`;
+  }
+  const seenThisWeek = (d) => d.last_seen && Date.now() - new Date(d.last_seen).getTime() < 7 * DAY;
+
+  // ---- status: the license's live status, "none" for an account without a license yet
+  const STATUS = {
+    all: { label: "Users", tone: "" },
+    active: { label: "Licensed", tone: "ok" },
+    trial: { label: "On trial", tone: "ok" },
+    expired: { label: "Expired", tone: "warn" },
+    suspended: { label: "Suspended", tone: "bad" },
+    none: { label: "No license yet", tone: "" },
+  };
+  const statusOf = (u) => (u.license ? u.license.status : "none");
+  const statusText = (u) => (u.license ? u.license.status : "no license yet");
+  const devicesOf = (u) => (u.license ? u.license.devices : []);
+
+  // ---- the overview: stat tiles (filters), PCs by version, downloads
+  function stats() {
+    const by = { all: users.length, active: 0, trial: 0, expired: 0, suspended: 0, none: 0 };
+    const versions = new Map();
+    let pcs = 0;
+    let pcsWeek = 0;
+    for (const u of users) {
+      const st = statusOf(u);
+      by[st] = (by[st] || 0) + 1;
+      for (const d of devicesOf(u)) {
+        pcs++;
+        if (seenThisWeek(d)) pcsWeek++;
+        const v = d.app_version || "unknown";
+        versions.set(v, (versions.get(v) || 0) + 1);
+      }
+    }
+    return { by, pcs, pcsWeek, versions };
+  }
+
+  const vnum = (v) => String(v).split(".").map((x) => parseInt(x, 10) || 0);
+  const vcmp = (a, b) => {
+    const x = vnum(a), y = vnum(b);
+    for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] || 0) !== (y[i] || 0)) return (y[i] || 0) - (x[i] || 0);
+    return 0;
+  };
+
+  function renderOverview() {
+    const s = stats();
+    const tiles = ["all", "active", "trial", "expired", "suspended", "none"].map((k) => {
+      const on = statusFilter === k;
+      const dot = STATUS[k].tone ? `<span class="dot ${STATUS[k].tone}" aria-hidden="true"></span>` : "";
+      return `<button type="button" class="stat" data-status="${k}" aria-pressed="${on}"><span class="v">${s.by[k] || 0}</span><span class="l">${dot}${STATUS[k].label}</span></button>`;
+    });
+    tiles.push(`<div class="stat plain"><span class="v">${s.pcs}</span><span class="l">PCs activated</span><span class="c">${s.pcsWeek} seen this week</span></div>`);
+    $("stats").innerHTML = tiles.join("");
+
+    const vs = [...s.versions.entries()].sort((a, b) => vcmp(a[0], b[0]));
+    const max = Math.max(1, ...vs.map((x) => x[1]));
+    $("versions").innerHTML = vs
+      .map(([v, n]) => {
+        const tag = latest && v === latest ? ' <span class="tag ok">latest</span>' : latest && v !== "unknown" && vcmp(v, latest) > 0 ? ' <span class="tag warn">behind</span>' : "";
+        return `<span>${esc(v)}${tag}</span><span class="bar" aria-hidden="true"><i style="width: ${Math.round((n / max) * 100)}%"></i></span><span>${n} PC${n === 1 ? "" : "s"}</span>`;
+      })
+      .join("");
+    $("versions-empty").classList.toggle("hidden", vs.length > 0);
+
+    if (releases) {
+      $("downloads").innerHTML = releases
+        .slice(0, 8)
+        .map((r) => {
+          const a = (r.assets || []).find((x) => /setup\.exe$/i.test(x.name));
+          const v = String(r.tag_name || "").replace(/^v/, "");
+          const tag = v === latest ? ' <span class="tag ok">latest</span>' : r.prerelease ? ' <span class="tag">pre-release</span>' : "";
+          return `<span>${esc(v)}${tag}</span><span class="d">${fmtDate(r.published_at)}</span><span>${a ? a.download_count : "–"}</span>`;
+        })
+        .join("");
+      $("latest-note").textContent = latest ? `Latest release: ${latest}` : "";
+    } else {
+      $("downloads").innerHTML = `<span class="tiny" style="grid-column: 1 / -1">${releases === null ? "Asking GitHub…" : "GitHub did not answer; the counts are on the releases page."}</span>`;
+    }
+  }
+
+  async function loadReleases() {
+    if (releases) return;
+    try {
+      const r = await fetch(`https://api.github.com/repos/${cfg.repo}/releases?per_page=12`, { headers: { Accept: "application/vnd.github+json" } });
+      if (!r.ok) throw new Error(`GitHub answered ${r.status}`);
+      releases = await r.json();
+      const stable = releases.find((x) => !x.prerelease && !x.draft);
+      latest = stable ? String(stable.tag_name || "").replace(/^v/, "") : "";
+    } catch (e) {
+      releases = false;
+      console.warn(e);
+    }
+    renderOverview();
+  }
+
+  // ---- the users table
+  const tone = (st) => (STATUS[st] ? STATUS[st].tone : "");
 
   function render() {
+    renderOverview();
     const q = $("filter").value.trim().toLowerCase();
-    const rows = users.filter((u) => !q || u.email.toLowerCase().includes(q));
-    $("count").textContent = `· ${users.length}`;
+    const rows = users.filter(
+      (u) =>
+        (statusFilter === "all" || statusOf(u) === statusFilter) &&
+        (!q || u.email.toLowerCase().includes(q) || devicesOf(u).some((d) => String(d.name || "").toLowerCase().includes(q)))
+    );
+    $("count").textContent = rows.length === users.length ? `· ${users.length}` : `· ${rows.length} of ${users.length}`;
+    $("users-empty").classList.toggle("hidden", rows.length > 0 || users.length === 0);
     $("users").innerHTML = rows
       .map((u) => {
         const l = u.license;
-        const status = l ? l.status : "no license yet";
-        const ends = l ? `${esc(l.plan)} · ${l.expires_at ? "ends " + fmtDate(l.expires_at) : "no end"}` : "trial starts at first sign-in";
-        const pcs = l ? `${l.devices.length} / ${l.max_devices}` + l.devices.map((d) => `<div class="tiny">${esc(d.name)} · ${esc(d.app_version || "?")} · ${fmtDate(d.last_seen)} <a href="#" data-act="device" data-id="${u.id}" data-device="${d.id}">free</a></div>`).join("") : "–";
+        const st = statusOf(u);
+        const plan = l ? `${esc(l.plan)} · ${ends(l.expires_at)}` : "trial starts at first sign-in";
+        const pcs = l
+          ? `${l.devices.length} / ${l.max_devices}` +
+            l.devices
+              .map(
+                (d) =>
+                  `<div class="tiny">${esc(d.name)} · ${esc(d.app_version || "?")}${latest && d.app_version && d.app_version !== latest ? ' <span class="tag warn">behind</span>' : ""} · ${ago(d.last_seen)} <a href="#" data-act="device" data-id="${u.id}" data-device="${d.id}">free</a></div>`
+              )
+              .join("")
+          : "–";
         return `<tr data-id="${u.id}">
-          <td>${esc(u.email)}${u.admin ? ' <span class="tiny">admin</span>' : ""}${u.confirmed ? "" : ' <span class="tiny">unconfirmed</span>'}<div class="tiny">since ${fmtDate(u.created_at)}</div></td>
-          <td><span class="dot ${tone(status)}"></span>${esc(status)}</td>
-          <td>${ends}</td>
+          <td>${esc(u.email)}${u.admin ? ' <span class="tag">admin</span>' : ""}${u.confirmed ? "" : ' <span class="tag warn">unconfirmed</span>'}<div class="tiny">since ${fmtDate(u.created_at)}</div></td>
+          <td><span class="dot ${tone(st)}" aria-hidden="true"></span>${esc(statusText(u))}</td>
+          <td>${plan}</td>
           <td>${pcs}</td>
-          <td>${fmtDate(u.last_sign_in_at)}</td>
+          <td>${ago(u.last_sign_in_at)}</td>
           <td><div class="actions">
             ${l && l.status === "suspended" ? `<button class="btn small" data-act="activate">Activate</button>` : `<button class="btn small" data-act="suspend">Suspend</button>`}
             <button class="btn small" data-act="extend">+365 days</button>
@@ -92,25 +233,27 @@
       $("who").textContent = r.me.email;
       $("signout").classList.remove("hidden");
       $("login").classList.add("hidden");
+      hide($("login-msg"));
       $("panel").classList.remove("hidden");
       render();
+      loadReleases();
     } catch (e) {
-      if (token) show($("panel-msg"), esc(e.message), "err");
-      else show($("login-msg"), esc(e.message), "err");
+      // the panel is only shown once a list arrived: before that, the login card carries the message
+      const target = $("panel").classList.contains("hidden") ? $("login-msg") : $("panel-msg");
+      show(target, msg(e), "err");
     }
   }
 
   $("login-form").addEventListener("submit", async (ev) => {
     ev.preventDefault();
-    $("login-msg").textContent = "Signing in…";
+    show($("login-msg"), "Signing in…");
     try {
       token = await signIn($("email").value.trim(), $("password").value);
       sessionStorage.setItem("cs_admin_token", token);
       $("password").value = "";
-      $("login-msg").textContent = "";
       await load();
     } catch (e) {
-      $("login-msg").textContent = e.message;
+      show($("login-msg"), msg(e), "err");
     }
   });
   $("signout").addEventListener("click", (ev) => {
@@ -119,6 +262,12 @@
   });
   $("reload").addEventListener("click", load);
   $("filter").addEventListener("input", render);
+  $("stats").addEventListener("click", (ev) => {
+    const el = ev.target.closest("[data-status]");
+    if (!el) return;
+    statusFilter = el.dataset.status === statusFilter ? "all" : el.dataset.status;
+    render();
+  });
 
   $("add-form").addEventListener("submit", async (ev) => {
     ev.preventDefault();
@@ -138,7 +287,7 @@
       $("new-password").value = "";
       await load();
     } catch (e) {
-      show($("add-msg"), esc(e.message), "err");
+      show($("add-msg"), msg(e), "err");
     } finally {
       btn.disabled = false;
     }
@@ -178,7 +327,7 @@
       }
       await load();
     } catch (e) {
-      show($("panel-msg"), esc(e.message), "err");
+      show($("panel-msg"), msg(e), "err");
     }
   });
 
