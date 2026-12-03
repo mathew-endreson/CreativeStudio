@@ -17,14 +17,17 @@ TMP = Path(tempfile.mkdtemp(prefix="bluxtech-routing-"))     # the engine's data
 from bluxtech_engine import config  # noqa: E402
 
 config.init(data=TMP / "data")
-from bluxtech_engine import agent_runner, claude_runner, settings, stages  # noqa: E402
+import json  # noqa: E402
+
+from bluxtech_engine import agent_runner, claude_runner, settings, stages, subagents  # noqa: E402
 
 # what each stage runs on when Settings leave it to the app (stages.STAGE_MODELS and each Stage's effort)
 DEFAULTS = {"analyze": ("sonnet", "medium"), "amend": ("sonnet", "low"), "propose": ("sonnet", "medium"),
             "graphics": ("sonnet", "low"), "fix": ("sonnet", "medium"), "revise": ("sonnet", "medium"),
             "fresh": ("sonnet", "medium"), "darija": ("opus", "medium"), "darija_fresh": ("opus", "medium")}
 # config.settings()["claude"] with nothing saved (checked against a real empty database in main)
-BLANK = {"model": None, "effort": None, "stage_models": {}, "stage_efforts": {}, "fix_model": "sonnet", "fix_effort": "low"}
+BLANK = {"model": None, "effort": None, "stage_models": {}, "stage_efforts": {}, "fix_model": "sonnet", "fix_effort": "low",
+         "subagents": True, "subagent_model": "haiku"}
 SID = "11111111-2222-3333-4444-555555555555"
 results = []
 
@@ -142,6 +145,41 @@ def fix_loop():
           and store.usage(store.studio(d))["by_stage"]["propose"]["fixes"] == 1, [r["run_cost_usd"] for r in runs])
 
 
+def helpers():
+    """Subagents: which stages get which, on which model, in both runners; the CLI's own subagents denied; Off = none."""
+    want = {"analyze": ["frame-reader", "explorer"], "graphics": ["frame-reader", "explorer"],
+            "fix": ["frame-reader", "explorer"], "revise": ["frame-reader", "explorer"],
+            "fresh": ["frame-reader", "explorer"], "propose": ["explorer"], "amend": ["explorer"],
+            "darija": [], "darija_fresh": []}
+    for model in ("haiku", "sonnet"):
+        use(subagent_model=model)
+        for key, stage in stages.STAGES.items():
+            cmd = claude_runner.command(stage, SID, False, [])
+            agents = json.loads(flag(cmd, "--agents")) if "--agents" in cmd else {}
+            names = sorted(agents)
+            check(f"helpers {model} cli {key}", names == sorted(want[key]), names)
+            if names:
+                check(f"helpers {model} cli {key} model", {a["model"] for a in agents.values()} == {model})
+                check(f"helpers {model} cli {key} tool", subagents.TOOL in flag(cmd, "--tools").split(",")
+                      and subagents.TOOL in cmd[cmd.index("--allowedTools"):])
+                check(f"helpers {model} cli {key} built-ins denied", "Agent(general-purpose)" in cmd and "Task(Explore)" in cmd)
+                check(f"helpers {model} cli {key} hint", "frame-reader" in flag(cmd, "--append-system-prompt") or names == ["explorer"])
+                check(f"helpers {model} cli {key} read-only", all("Write" not in a["tools"] and "Edit" not in a["tools"]
+                                                                   and subagents.TOOL not in a["tools"] for a in agents.values()))
+            else:
+                check(f"helpers {model} cli {key} no tool", subagents.TOOL not in flag(cmd, "--tools"))
+            opts = sdk_pick(stage, False)
+            sdk = opts.get("agents") or {}
+            check(f"helpers {model} sdk {key}", sorted(sdk) == sorted(want[key])
+                  and all(a.model == model for a in sdk.values())
+                  and (subagents.TOOL in opts["tools"]) == bool(want[key]), sorted(sdk))
+    use(subagents=False)
+    for key, stage in stages.STAGES.items():
+        cmd = claude_runner.command(stage, SID, False, [])
+        check(f"helpers off cli {key}", "--agents" not in cmd and subagents.TOOL not in flag(cmd, "--tools"))
+        check(f"helpers off sdk {key}", not sdk_pick(stage, False).get("agents"))
+
+
 def main():
     empty = config.settings()["claude"]                     # the real function, on the empty test database
     check("no Settings = the stub's blank", empty == BLANK, f"{empty} vs {BLANK}")
@@ -181,6 +219,7 @@ def main():
     use()
     routes("(d) first run", DEFAULTS, resume=True)          # a resumed first attempt (analyze, amend) is no fix
     fix_loop()
+    helpers()
 
     if settings._db is not None:                            # Windows keeps an open database file
         settings._db.close()

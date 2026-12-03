@@ -20,7 +20,7 @@ import time
 import uuid
 from pathlib import Path
 
-from . import config, stages, store
+from . import config, stages, store, subagents
 from .jobs import JobFailed
 
 MAX_FIXES = 2
@@ -55,6 +55,8 @@ def tool_line(name, inp):
         return f"{name}  {inp.get('pattern', '')}" + (f"  in {store.rel(inp['path'])}" if inp.get("path") else "")
     if name == "Skill":
         return f"Skill  {inp.get('skill', '')}"
+    if name in ("Agent", "Task"):
+        return f"Agent  {inp.get('subagent_type', '')}: {one_line(inp.get('description') or inp.get('prompt', ''), 200)}"
     return f"{name}  {one_line(json.dumps(inp, ensure_ascii=False), 300)}"
 
 
@@ -121,10 +123,16 @@ def command(stage, sid, resume, add_dirs, fix=False):
     # --setting-sources project: the workspace's .claude only (its skills: bluxstudio-skill), as the sdk runner's
     # setting_sources=["project"]. The operator's ~/.claude/settings.json stays out: its model, its per-model
     # effortLevel (modelSettings) and its plugins are for their own sessions, not a headless stage.
+    # subagents (subagents.py): the CLI's Agent tool plus --agents; the subagents run on Settings' subagent_model
+    agents = subagents.for_stage(stage)
+    tools, allowed = (f"{stage.builtin},{subagents.TOOL}", [*stage.allowed, subagents.TOOL]) if agents else (stage.builtin, stage.allowed)
+    system = f"{SYSTEM} {subagents.hint(agents)}" if agents else SYSTEM
     cmd = [exe, "-p", "--output-format", "stream-json", "--verbose",
            "--permission-mode", "acceptEdits", "--permission-prompts", "none",
-           "--tools", stage.builtin, "--allowedTools", *stage.allowed,
-           "--strict-mcp-config", "--setting-sources", "project", "--append-system-prompt", SYSTEM]
+           "--tools", tools, "--allowedTools", *allowed,
+           "--strict-mcp-config", "--setting-sources", "project", "--append-system-prompt", system]
+    if agents:
+        cmd += ["--agents", json.dumps(agents, ensure_ascii=False), "--disallowedTools", *subagents.deny_builtin()]
     for d in add_dirs:
         cmd += ["--add-dir", str(d)]
     model, effort = pick(stage, fix)          # a fix attempt pairs them with --resume ("--model: model for the current session")

@@ -156,7 +156,8 @@ def put_settings(body: dict = Body(...)):
     allowed.update({   # Settings > Advanced: per stage, keyed by stage name
         "stage_models": lambda v: isinstance(v, dict) and all(k in names and (x is None or isinstance(x, str)) for k, x in v.items()),
         "stage_efforts": lambda v: isinstance(v, dict) and all(k in names and x in efforts for k, x in v.items()),
-        "fix_model": lambda v: v is None or isinstance(v, str), "fix_effort": lambda v: v in efforts})
+        "fix_model": lambda v: v is None or isinstance(v, str), "fix_effort": lambda v: v in efforts,
+        "subagents": lambda v: isinstance(v, bool), "subagent_model": lambda v: v is None or isinstance(v, str)})
     for k, v in body.items():
         if k not in allowed:
             raise HTTPException(400, f"unknown setting {k}")

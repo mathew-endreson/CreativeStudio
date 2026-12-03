@@ -61,6 +61,9 @@ type SettingsX = SettingsT & {
   /** a fix attempt (the step's file failed the app's check): null = the step's own */
   fix_model?: string | null;
   fix_effort?: string | null;
+  /** stages may hand frame reading and file search to subagents (engine subagents.py), on subagent_model */
+  subagents?: boolean;
+  subagent_model?: string | null;
 };
 const modelName = (id: string | null | undefined) => (id ? (MODELS.find((m) => m.id === id)?.label.split(" — ")[0] ?? id) : "the runner's default");
 /** `map` with `key` set to `value`, or without `key` when `value` is empty (= Default). */
@@ -275,6 +278,22 @@ export default function Settings({ info, reloadApp, update }: { info: AppInfo; r
               </div>
             </Row>
           )}
+          <Row label="Helpers" hint="Claude hands frame reading and file search to cheap helper agents and keeps the decisions. The helpers' report stays in the run instead of the pictures, so long runs cost less. Recommended: Haiku.">
+            <select
+              className={input}
+              value={s.subagents === false ? "off" : (s.subagent_model ?? "haiku")}
+              onChange={(e) => save(e.target.value === "off" ? { subagents: false } : { subagents: true, subagent_model: e.target.value }, "the helpers")}
+              aria-label="Helpers"
+            >
+              {MODELS.slice(1).map((m) => (
+                <option key={m.id} value={m.id}>
+                  On: {m.label}
+                </option>
+              ))}
+              {s.subagent_model && s.subagents !== false && !MODELS.some((m) => m.id === s.subagent_model) && <option value={s.subagent_model}>On: {s.subagent_model}</option>}
+              <option value="off">Off</option>
+            </select>
+          </Row>
           <Row label="Spending limit per run" hint="A run stops when it reaches this amount (API key runner). A typical ad costs 3 to 5 dollars.">
             <label className="flex items-center gap-1.5">
               $<input type="number" step="0.5" min={0.5} max={50} className={cx(input, "num w-[100px]")} defaultValue={s.max_budget_usd} onBlur={(e) => save({ max_budget_usd: Number(e.target.value) }, "the spending limit")} aria-label="Spending limit per run in dollars" />

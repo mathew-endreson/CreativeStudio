@@ -12,10 +12,10 @@ the runner a shipped BluxTech Studio uses: Anthropic does not allow claude.ai lo
 """
 import asyncio
 
-from claude_agent_sdk import (AssistantMessage, ClaudeAgentOptions, ClaudeSDKClient, PermissionResultDeny,
+from claude_agent_sdk import (AgentDefinition, AssistantMessage, ClaudeAgentOptions, ClaudeSDKClient, PermissionResultDeny,
                               ResultMessage, SystemMessage, TextBlock, ToolResultBlock, ToolUseBlock, UserMessage)
 
-from . import config, settings
+from . import config, settings, subagents
 from .jobs import JobFailed
 
 USAGE_KEYS = ("input_tokens", "output_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")
@@ -31,6 +31,8 @@ def one_run(ctx, stage, prompt, sid, resume, add_dirs, fix=False):
         raise JobFailed("no Anthropic API key: add one in Settings (the API-key runner needs it), or switch the "
                         "runner to your Claude Code login")
     model, effort = pick(stage, fix)
+    agents = subagents.for_stage(stage)                     # same subagents as the cli runner's --agents
+    tools = [t.strip() for t in stage.builtin.split(",") if t.strip()] + ([subagents.TOOL] if agents else [])
 
     async def deny(tool, inp, context):
         return PermissionResultDeny(message=f"{tool} is not on this stage's list in BluxTech Studio", interrupt=False)
@@ -38,9 +40,11 @@ def one_run(ctx, stage, prompt, sid, resume, add_dirs, fix=False):
     env = config.child_env({"ANTHROPIC_API_KEY": key, "CLAUDE_AGENT_SDK_CLIENT_APP": "bluxtech-studio"})
     opts = ClaudeAgentOptions(
         cwd=str(config.ROOT), add_dirs=[str(d) for d in add_dirs],
-        tools=[t.strip() for t in stage.builtin.split(",") if t.strip()], allowed_tools=list(stage.allowed),
+        tools=tools, allowed_tools=[*stage.allowed, *([subagents.TOOL] if agents else [])],
         permission_mode="acceptEdits", can_use_tool=deny,
-        system_prompt={"type": "preset", "preset": "claude_code", "append": SYSTEM},
+        system_prompt={"type": "preset", "preset": "claude_code", "append": f"{SYSTEM} {subagents.hint(agents)}" if agents else SYSTEM},
+        agents={n: AgentDefinition(**a) for n, a in agents.items()} or None,
+        disallowed_tools=subagents.deny_builtin() if agents else [],
         setting_sources=["project"], strict_mcp_config=True,
         model=model, effort=effort,
         max_turns=settings.get("max_turns"), max_budget_usd=settings.get("max_budget_usd"),

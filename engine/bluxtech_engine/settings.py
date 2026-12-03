@@ -21,6 +21,8 @@ DEFAULTS = {
     "stage_efforts": {},            # {stage name: effort}, likewise
     "fix_model": "sonnet",          # a fix attempt (the stage's file failed the app's check): first in line; None = the stage's
     "fix_effort": "low",
+    "subagents": True,              # stages may hand frame reading and file search to subagents (subagents.py)
+    "subagent_model": "haiku",      # the model those subagents run on
     "max_budget_usd": 10.0,          # per headless run (sdk runner)
     "max_turns": 120,
     "limits": {"heavy": 1, "claude": 2, "light": 3},
