@@ -394,22 +394,21 @@ def fresh_finish(proj, P, M, r: SM.FreshResult, args):
 
 
 def register(STAGES):
-    # own_session: a fresh Claude session per job, not the product's shared one (see the note on STAGES in stages.py)
     STAGES["graphics"] = Stage(
         name="graphics", title="Plan the assets",
         output=lambda d, args: beats_file(d, store.product(Path(d).name[:-4])[1]),
         context=graphics_context, validate=beats_validate, schema=SM.BeatsFile,
-        allowed=FILES + PY + FF, own_session=True, effort="low")
+        allowed=FILES + PY + FF, effort="low")
     STAGES["fix"] = Stage(
         name="fix", title="Fix a mix",
         output=lambda d, args: beats_file(d, store.product(Path(d).name[:-4])[1]),
         context=fix_context, validate=fix_validate, schema=SM.BeatsFile,
-        allowed=FILES + PY + FF + HYPER, own_session=True, effort="medium")
+        allowed=FILES + PY + FF + HYPER, effort="medium")
     STAGES["revise"] = Stage(
         name="revise", title="Revise an ad",
         output=lambda d, args: config.HF / args["id"] / ".work" / "revision.json",
         context=revise_context, validate=revise_validate, schema=SM.Revision,
-        allowed=FILES + PY + FF + HYPER, before=clear_revision, own_session=True, effort="medium")
+        allowed=FILES + PY + FF + HYPER, before=clear_revision, effort="medium")
     STAGES["fresh"] = Stage(
         name="fresh", title="Fresh edit",
         output=lambda proj, args: Path(proj) / ".work" / "fresh_result.json",

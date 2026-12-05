@@ -38,7 +38,7 @@ const input = field;
 // the default labels sum up the engine's per-step defaults (stages.STAGE_MODELS and each Stage's effort); the
 // Advanced rows show each step's exact default from the engine
 const MODELS = [
-  { id: "", label: "Default (recommended): Sonnet, Opus for the Darija" },
+  { id: "", label: "Default (recommended): Opus decides on every step" },
   { id: "opus", label: "Opus — best quality" },
   { id: "sonnet", label: "Sonnet — faster and cheaper" },
   { id: "haiku", label: "Haiku — fastest" },
@@ -61,9 +61,11 @@ type SettingsX = SettingsT & {
   /** a fix attempt (the step's file failed the app's check): null = the step's own */
   fix_model?: string | null;
   fix_effort?: string | null;
-  /** stages may hand frame reading and file search to subagents (engine subagents.py), on subagent_model */
+  /** the main model hands reading and repetitive work to helper agents (engine subagents.py): readers on
+   *  subagent_model, the worker on worker_model */
   subagents?: boolean;
   subagent_model?: string | null;
+  worker_model?: string | null;
 };
 const modelName = (id: string | null | undefined) => (id ? (MODELS.find((m) => m.id === id)?.label.split(" — ")[0] ?? id) : "the runner's default");
 /** `map` with `key` set to `value`, or without `key` when `value` is empty (= Default). */
@@ -197,7 +199,7 @@ export default function Settings({ info, reloadApp, update }: { info: AppInfo; r
             </div>
             {!claudeReady && <div className="mt-1.5 text-[12px] text-warn">{s.runner === "sdk" ? "No edit can start until a key is saved." : info.tools.claude ? "Claude Code is not signed in on this PC: click Sign in to Claude Code, or save an API key." : "Claude Code is missing on this PC: reinstall the app, or save an API key."}</div>}
           </Row>
-          <Row label="Model" hint="Which Claude model plans the ads. The default picks one per step (see Advanced); a choice here applies to every step.">
+          <Row label="Model" hint="Which Claude model reads and decides at each step. The default is Opus everywhere, with helpers on cheaper models for the rest (below); a choice here applies to every step.">
             <div className="flex flex-wrap items-center gap-2">
               <select className={input} value={knownModel ? (s.model ?? "") : "custom"} onChange={(e) => save({ model: e.target.value === "custom" ? (s.model ?? "") : e.target.value || null }, "model")}>
                 {MODELS.map((m) => (
@@ -278,21 +280,33 @@ export default function Settings({ info, reloadApp, update }: { info: AppInfo; r
               </div>
             </Row>
           )}
-          <Row label="Helpers" hint="Claude hands frame reading and file search to cheap helper agents and keeps the decisions. The helpers' report stays in the run instead of the pictures, so long runs cost less. Recommended: Haiku.">
-            <select
-              className={input}
-              value={s.subagents === false ? "off" : (s.subagent_model ?? "haiku")}
-              onChange={(e) => save(e.target.value === "off" ? { subagents: false } : { subagents: true, subagent_model: e.target.value }, "the helpers")}
-              aria-label="Helpers"
-            >
-              {MODELS.slice(1).map((m) => (
-                <option key={m.id} value={m.id}>
-                  On: {m.label}
-                </option>
-              ))}
-              {s.subagent_model && s.subagents !== false && !MODELS.some((m) => m.id === s.subagent_model) && <option value={s.subagent_model}>On: {s.subagent_model}</option>}
-              <option value="off">Off</option>
-            </select>
+          <Row label="Helpers" hint="The main model reads the brief and decides; helper agents on cheaper models do the rest. Readers describe frame strips and search files, workers run the scripts and the routine edits they are given, and only their short report stays in the run. Recommended: readers on Haiku, workers on Sonnet.">
+            <div className="flex flex-wrap items-center gap-2">
+              <select className={input} value={s.subagents === false ? "off" : "on"} onChange={(e) => save({ subagents: e.target.value === "on" }, "the helpers")} aria-label="Helpers">
+                <option value="on">On</option>
+                <option value="off">Off — the main model does everything itself</option>
+              </select>
+              {s.subagents !== false && (
+                <>
+                  <select className={input} value={s.subagent_model ?? "haiku"} onChange={(e) => save({ subagent_model: e.target.value }, "the readers")} aria-label="Readers: model">
+                    {MODELS.slice(1).map((m) => (
+                      <option key={m.id} value={m.id}>
+                        Readers: {m.label.split(" — ")[0]}
+                      </option>
+                    ))}
+                    {s.subagent_model && !MODELS.some((m) => m.id === s.subagent_model) && <option value={s.subagent_model}>Readers: {s.subagent_model}</option>}
+                  </select>
+                  <select className={input} value={s.worker_model ?? "sonnet"} onChange={(e) => save({ worker_model: e.target.value }, "the workers")} aria-label="Workers: model">
+                    {MODELS.slice(1).map((m) => (
+                      <option key={m.id} value={m.id}>
+                        Workers: {m.label.split(" — ")[0]}
+                      </option>
+                    ))}
+                    {s.worker_model && !MODELS.some((m) => m.id === s.worker_model) && <option value={s.worker_model}>Workers: {s.worker_model}</option>}
+                  </select>
+                </>
+              )}
+            </div>
           </Row>
           <Row label="Spending limit per run" hint="A run stops when it reaches this amount (API key runner). A typical ad costs 3 to 5 dollars.">
             <label className="flex items-center gap-1.5">

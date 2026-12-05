@@ -121,7 +121,7 @@ def detail(slug):
             "sources": [source_state(d, P, k) for k in source_keys(P)],
             "mixes": [B.mix_state(d, P, M, mid) for mid in M], "next_mix": B.next_number(d, P, M),
             "analysis": (d / "analysis.json").exists(), "proposals": (d / "proposals.json").exists(),
-            "session_id": st.get("session_id"), "usage": usage(st)}
+            "usage": usage(st)}
 
 
 def source_data(slug, k):

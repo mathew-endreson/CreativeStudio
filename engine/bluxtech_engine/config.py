@@ -91,7 +91,8 @@ def settings():
     return {"claude": {"model": S.get("model"), "effort": S.get("effort"),
                        "stage_models": dict(S.get("stage_models") or {}), "stage_efforts": dict(S.get("stage_efforts") or {}),
                        "fix_model": S.get("fix_model"), "fix_effort": S.get("fix_effort"),
-                       "subagents": S.get("subagents", True), "subagent_model": S.get("subagent_model")},
+                       "subagents": S.get("subagents", True), "subagent_model": S.get("subagent_model"),
+                       "worker_model": S.get("worker_model")},
             "limits": S.get("limits") or {"heavy": 1, "claude": 2, "light": 3}}
 
 

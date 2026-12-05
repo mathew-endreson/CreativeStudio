@@ -1,4 +1,4 @@
-Use the bluxstudio-skill: read `.claude/skills/bluxstudio-skill/SKILL.md` and `.claude/skills/bluxstudio-skill/references/remix.md` first (skip this if you already read them in this session).
+Use the bluxstudio-skill: read `.claude/skills/bluxstudio-skill/SKILL.md` and `.claude/skills/bluxstudio-skill/references/remix.md` first.
 
 # Change the analysis of {{name}} ({{name_ar}})
 

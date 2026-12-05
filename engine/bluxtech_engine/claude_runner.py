@@ -5,8 +5,8 @@
                                                                file edits inside the working folders are accepted;
                                                                anything else that would ask is refused (no bypass)
            --tools ... --allowedTools ...                      only what the stage needs
-           --session-id <uuid> | --resume <uuid>               one session per product, resumed for "make more",
-                                                               fixes and revisions
+           --session-id <uuid> | --resume <uuid>               a fresh session for each job; a fix attempt inside
+                                                               the job resumes it (see stages.STAGES)
            --add-dir <product / Ads folders outside the root>
            --setting-sources project                           the workspace's .claude only, never ~/.claude
            --model <alias> --effort <level>                    per stage (pick); a fix attempt has its own
@@ -227,8 +227,8 @@ def one_run_cli(ctx, stage, prompt, sid, resume, add_dirs, fix=False):
 
 
 def run_stage(ctx, job, spec):
-    """Prompt -> Claude -> the stage's file -> validate. A file that fails goes back to the same session with
-    the problems, at most twice; then the job fails and shows them."""
+    """Prompt -> Claude, in a fresh session for this job -> the stage's file -> validate. A file that fails goes back
+    to the same session with the problems, at most twice; then the job fails and shows them."""
     stage = stages.STAGES[spec["stage"]]
     d, P, M = (stage.load or store.product)(job["slug"])
     args = spec.get("args") or {}
@@ -236,29 +236,25 @@ def run_stage(ctx, job, spec):
         stage.before(d, args)
     prompt = stages.render(stage.name, stage.context(d, P, args))
     add_dirs = outside_dirs(P)
-    sid = None if stage.own_session else store.studio(d).get("session_id")
-    resume = bool(sid)
-    sid = sid or str(uuid.uuid4())
-    ctx.log("sys", f"stage {stage.name}: {'resuming' if resume else 'new'} session {sid}")
+    sid, resume = str(uuid.uuid4()), False                  # a fresh session for each job (see stages.STAGES)
+    ctx.log("sys", f"stage {stage.name}: new session {sid}")
     ctx.log("prompt", prompt)
-    runs, probs = [], []
+    brief, runs, probs = prompt, [], []
     for attempt in range(MAX_FIXES + 1):
         fix = attempt > 0                                   # Settings' fix_model / fix_effort (pick)
         if fix:
             model, effort = pick(stage, fix)
             ctx.log("sys", f"fix attempt {attempt}: model {model or 'default'}, effort {effort or 'default'}")
         got = one_run(ctx, stage, prompt, sid, resume, add_dirs, fix)
-        if got is None:                                     # stale session id: start a fresh one, once
+        if got is None:                                     # the job's session is gone: a new one gets the whole brief
             sid, resume = str(uuid.uuid4()), False
-            ctx.log("sys", f"the old session could not be resumed: new session {sid}")
-            got = one_run(ctx, stage, prompt, sid, resume, add_dirs, fix)
+            ctx.log("sys", f"the session could not be resumed: new session {sid}")
+            got = one_run(ctx, stage, f"{brief}\n\n{prompt}", sid, resume, add_dirs, fix)
             if got is None:
                 raise JobFailed("claude could not start a session")
         run, result = got
         run["attempt"] = attempt + 1                        # 1 = the stage's run, 2.. = fixes (run["model"]: who did it)
-        sid, resume = run["session_id"], True
-        if not stage.own_session:
-            store.studio_update(d, lambda st: st.update(session_id=sid))
+        sid, resume = run["session_id"], True               # a fix attempt resumes the job's session
         obj, probs = stages.check(stage, d, P, args)
         run["ok"] = not probs
         runs.append(run)

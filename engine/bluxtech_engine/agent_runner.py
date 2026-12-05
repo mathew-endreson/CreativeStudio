@@ -8,7 +8,7 @@ the runner a shipped BluxTech Studio uses: Anthropic does not allow claude.ai lo
     permission_mode="acceptEdits" + can_use_tool -> deny                edits inside the workspace, nothing that would
                                                                         ask a question (same as --permission-prompts none)
     tools / allowed_tools                                               only what the stage lists
-    resume / session_id                                                 one session per product, resumed for revisions
+    resume / session_id                                                 a fresh session for each job; a fix attempt resumes it
 """
 import asyncio
 

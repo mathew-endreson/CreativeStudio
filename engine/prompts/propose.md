@@ -1,4 +1,4 @@
-Use the bluxstudio-skill: read `.claude/skills/bluxstudio-skill/SKILL.md` and `.claude/skills/bluxstudio-skill/references/remix.md` first (skip this if you already read them in this session).
+Use the bluxstudio-skill: read `.claude/skills/bluxstudio-skill/SKILL.md` and `.claude/skills/bluxstudio-skill/references/remix.md` first.
 
 # Stage B: propose {{count}} new ads for {{name}} ({{name_ar}})
 

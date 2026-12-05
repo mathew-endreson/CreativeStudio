@@ -94,9 +94,11 @@ library is the shipped illustrations plus each project's own uploads (its Pictur
 
 1. The UI queues a job (`POST /api/products/{slug}/build`, `/fix`, `/revise`, `/api/fresh/{slug}/run` ...).
 2. `claude_runner.run_stage` renders `prompts/<stage>.md` with the stage's context (paths, times, the mixes, the
-   library, the output path and the JSON schema), picks the runner from Settings, and runs one session turn with only
-   the tools the stage lists (`Read/Write/Edit/Glob/Grep`, `python`, `ffmpeg/ffprobe`, `npx hyperframes`), permission
-   mode `acceptEdits`, no prompts (anything else is refused).
+   library, the output path and the JSON schema), picks the runner from Settings, and runs one turn of a fresh
+   Claude session (one per job) with only the tools the stage lists (`Read/Write/Edit/Glob/Grep`, `python`,
+   `ffmpeg/ffprobe`, `npx hyperframes`), permission mode `acceptEdits`, no prompts (anything else is refused). The
+   session runs on Opus and decides; it hands frame reading and file search to Haiku subagents and the script runs
+   and routine edits to a Sonnet one (`subagents.py`), whose short reports are all that stays in its context.
 3. The stage's output file is validated against its pydantic schema plus the rules the app can check (times inside
    the source, beats inside body segments, the rendered file's length and loudness ...). Invalid: the same session is
    resumed with the problems, at most twice.

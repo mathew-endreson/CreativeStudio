@@ -1,4 +1,4 @@
-Use the bluxstudio-skill: read `.claude/skills/bluxstudio-skill/SKILL.md`, `.claude/skills/bluxstudio-skill/references/camel-style.md` and `.claude/skills/bluxstudio-skill/references/asset-library.md` first (skip what you already read in this session).
+Use the bluxstudio-skill: read `.claude/skills/bluxstudio-skill/SKILL.md`, `.claude/skills/bluxstudio-skill/references/camel-style.md` and `.claude/skills/bluxstudio-skill/references/asset-library.md` first.
 
 # Fresh edit: `{{slug}}`
 
@@ -17,6 +17,8 @@ The user set the sections on the timeline:
 The pictures the user gave for this ad (their asset folder) are in `{{assets}}`: {{assets_state}}
 
 `S` below is `.claude/skills/bluxstudio-skill/scripts`. Run commands from the project root with explicit paths (no `cd`, one command per shell call). Every `asset_lib.py` command takes `--lib "{{lib}}"`.
+
+You decide; `worker` runs. Once you have decided a step's arguments, hand it to `worker`: the script runs (`measure_windows.py`, `asset_lib.py index` / `setmany` / `place`, `npx hyperframes lint` / `snapshot` / `render`, `finalize.py`) and the edits of `index.html` you have spelled out (the captions, the times, the audio blocks, with the exact values and the SKILL.md step they follow). Read its report; `frame-reader` reads the contact sheet and the snapshots for you. The captions, the plan and the beats are your calls, and `{{output}}` you write yourself.
 
 ## Do
 

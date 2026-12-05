@@ -64,7 +64,6 @@ export type ProductDetail = {
   next_mix: number;
   analysis: boolean;
   proposals: boolean;
-  session_id?: string | null;
   usage: Usage;
 };
 
@@ -361,7 +360,6 @@ export type FreshProject = {
   ad: boolean;
   ad_path: string | null;
   out_path: string;
-  session_id: string | null;
   usage: Usage;
   snaps: string[];
   finished?: boolean;

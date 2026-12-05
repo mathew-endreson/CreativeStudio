@@ -1,4 +1,4 @@
-Use the bluxstudio-skill: read `.claude/skills/bluxstudio-skill/SKILL.md`, `.claude/skills/bluxstudio-skill/references/remix.md` ("Remix + animated assets in the body" and "Assets in a remix (planning)") and `.claude/skills/bluxstudio-skill/references/asset-library.md` first (skip what you already read in this session).
+Use the bluxstudio-skill: read `.claude/skills/bluxstudio-skill/SKILL.md`, `.claude/skills/bluxstudio-skill/references/remix.md` ("Remix + animated assets in the body" and "Assets in a remix (planning)") and `.claude/skills/bluxstudio-skill/references/asset-library.md` first.
 
 # Stage C: the assets of {{name}} ({{name_ar}}) — mixes {{ids}}
 
@@ -17,6 +17,7 @@ The product's pictures, in `{{img}}`, indexed in `{{lib}}` (the app ran `asset_l
 
 - {{beats_state}}.
 - `S` below is `.claude/skills/bluxstudio-skill/scripts`. Every `asset_lib.py` command takes `--lib {{lib}}`. Run commands from the project root with explicit paths (no `cd`).
+- You decide; `worker` runs. Once you have decided a command's arguments, hand it to `worker` (`setmany`, `plan`, the `batch.py frames` strips) and read its report; `frame-reader` looks at the strips and the contact sheet for you. The keywords and the beats are your calls, and `{{output}}` and `{{notes_out}}` you write yourself.
 
 ## Do
 
