@@ -1,0 +1,61 @@
+# Publishes a CreativeStudio release from files pushed to a branch incoming/<tag>.
+#
+# The source is private (CreativeStudio-src); this public repository holds only the releases (the installed apps'
+# update channel reads releases/latest/download/latest.json) and the website (gh-pages). The installer is bigger
+# than GitHub's 100 MB file limit, so installer\publish_release.ps1 in the source repository pushes it here in
+# parts on a branch incoming/<tag>, together with:
+#   incoming/TAG         the tag, e.g. v0.2.0
+#   incoming/FILES       the file names, one per line
+#   incoming/SHA256SUMS  their checksums (checked after the parts are joined)
+#   incoming/NOTES.md    the release notes
+# This workflow joins the parts, checks them, creates the release (or replaces its files) with this repository's
+# own token, then deletes the incoming branch.
+name: publish
+
+on:
+  push:
+    branches: ["incoming/**"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Join the parts and check them
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          while IFS= read -r name || [ -n "$name" ]; do
+            [ -z "$name" ] && continue
+            cat incoming/parts/"$name".part* > "out/$name"
+            echo "$name: $(stat -c %s "out/$name") bytes"
+          done < incoming/FILES
+          (cd out && sha256sum -c ../incoming/SHA256SUMS)
+
+      - name: Create the release, or replace its files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="$(tr -d '[:space:]' < incoming/TAG)"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" out/* --clobber
+            gh release edit "$tag" --notes-file incoming/NOTES.md
+          else
+            case "$tag" in
+              *-*) gh release create "$tag" out/* --target main --title "CreativeStudio $tag" --notes-file incoming/NOTES.md --prerelease ;;
+              *)   gh release create "$tag" out/* --target main --title "CreativeStudio $tag" --notes-file incoming/NOTES.md --latest ;;
+            esac
+          fi
+          gh release view "$tag"
+
+      - name: Delete the incoming branch
+        run: git push origin --delete "$GITHUB_REF_NAME"
