@@ -1,0 +1,182 @@
+{
+  "version": 1,
+  "about": "Words and phrases Meta's ad review rejects or questions, as the transcripts of EBOX ads say them (Darija in Arabic letters, arabizi, French). Patterns are regular expressions on NORMALIZED text: no tashkeel or tatweel, أإآٱ -> ا, ى -> ي, ة -> ه, ؤ -> و, ئ -> ي, Arabic digits -> 0-9, ٪ -> %, Latin lower case, punctuation removed. `near`: another pattern that must occur within `window` words for the rule to fire. `unless`: a pattern within `unless_window` words that cancels it. block = the words never go into an ad; warn = shown to the user, allowed. `terms` are shared pieces, written into patterns as {name}.",
+  "terms": {
+    "condition": "(?:السكري?|ضغط الدم|الضغط الدموي|الطونسيو|tension|الحساسيه|الربو|السعال|السعله|الكحه|القواتر|الكواتر|الغده|الدرقيه|الدراقيه|الانجاب|العقم|الخصوبه|البواسير|القولون|الكوليسترول|الانيميا|لانيمي|فقر الدم|الروماتيزم|المفاصل|الارق|الاكتئاب|السرطان|الصرطان|الهرمون\\w*|التستوستيرون|التستستيرون|الضعف|diabete|cholesterol|asthme|cancer|anemie)",
+    "treat": "(?:ي|ت|س|ر[اح]?\\s?|راح\\s)?(?:حبس|قضي|نحي|زيل|خفض|نظم|عالج|داوي|بري|برا|رفع|قوي|عزز|نقص)\\w*|تعزيز|رفع|تنظيم|تخفيض",
+    "negation": "(?:ماشي|ماهيش|ماهوش|مش|ليس|ليست|مايش|ماكانش|عايش|ماهي|ماهو)"
+  },
+  "rules": [
+    {
+      "id": "cure_verb",
+      "category": "cure",
+      "severity": "block",
+      "reason": "Promises to cure or treat (يداوي، يشفي، يعالج): Meta rejects cure claims.",
+      "any": "(?:^|\\s)(?:[يتس]|سي|ست|راح\\s?[يت]|رح\\s?[يت])?(?:داوي|داو[يو]|شفي|شفيك|عالج)\\w*|guerit|guerir|guérit|guérir|guerison|guérison|soigne|ydawi|tdawi|yechfi|ychfi|t3alej|y3alej"
+    },
+    {
+      "id": "final_cure",
+      "category": "cure",
+      "severity": "block",
+      "reason": "A permanent cure ('نهائيا', 'حل نهائي') is an unrealistic outcome claim.",
+      "any": "نهائيا|حل نهائي|definitivement|définitivement",
+      "near": "{condition}|تبرا|يبرا|تريح|يروح|يحبس|تحبس|مرض|مشكل\\w*",
+      "window": 5
+    },
+    {
+      "id": "miracle",
+      "category": "miracle",
+      "severity": "block",
+      "reason": "'Miracle' / 'magic' claims are unrealistic outcomes.",
+      "any": "معج[يا]?ز\\w*|سحري\\w*|خارق\\w*|miracle\\w*|magique",
+      "unless": "{negation}",
+      "unless_window": 2
+    },
+    {
+      "id": "percent_results",
+      "category": "guarantee",
+      "severity": "block",
+      "reason": "A percentage of results or of people helped (90%, مية بالمية) is an unprovable outcome claim.",
+      "any": "\\d+\\s?%|مي?ه\\s?بالمي?ه|مايه\\s?بالمايه|100\\s?pour\\s?cent|100\\s?pourcent",
+      "near": "نتيج\\w*|نتايج|تحسن|الناس|ناس|زباين|زبون|فعال\\w*|مضمون\\w*|تداوي|يداوي\\w*|سيداوي\\w*|ينفع|تنفع|resultat\\w*|efficace",
+      "window": 6,
+      "unless": "طبيعي\\w*|naturel\\w*|(?:^|\\s)حر(?:\\s|$)",
+      "unless_window": 1
+    },
+    {
+      "id": "guarantee",
+      "category": "guarantee",
+      "severity": "block",
+      "reason": "Guaranteed results ('مضمون', 'garanti') are not allowed. A money-back promise is fine.",
+      "any": "مضمون\\w*|نضمنل\\w*|ضمان|garanti\\w*",
+      "unless": "دراهم|دراهمك|فلوس|سومه|ترجع\\w* لك|نرجعول\\w*|rembours\\w*",
+      "unless_window": 4
+    },
+    {
+      "id": "personal_condition",
+      "category": "personal_attributes",
+      "severity": "block",
+      "reason": "Tells the viewer they have a health problem ('if you have…', 'you suffer from'): Meta's personal-attributes rule.",
+      "any": "(?:^|\\s)(?:عندك|عندكم|لديك|لديكم|عندكش|راك|راكي|راكم|انت|انتي|انتم|انتوما)(?:\\s|$)",
+      "near": "{condition}|مشكل\\w*|مشاكل|المشاكل|مرض|مريض\\w*|تعاني\\w*|تعب|السعله|السعال",
+      "window": 5,
+      "unless": "مشاكل الخدمه|مشكل الخدمه",
+      "unless_window": 3
+    },
+    {
+      "id": "suffer",
+      "category": "personal_attributes",
+      "severity": "block",
+      "reason": "'تعاني / you suffer from' addresses the viewer's condition: Meta's personal-attributes rule.",
+      "any": "(?:^|\\s)(?:ت|راك\\s?ت|راكي\\s?ت|راكم\\s?ت)عاني\\w*|souffrez|souffres"
+    },
+    {
+      "id": "treats_condition",
+      "category": "cure",
+      "severity": "block",
+      "reason": "Claims the product acts on a disease or a hormone (تنظم الهرمونات، تعزيز الخصوبة، يحبس السعال).",
+      "any": "{condition}",
+      "near": "{treat}",
+      "window": 4
+    },
+    {
+      "id": "sexual",
+      "category": "sexual",
+      "severity": "block",
+      "reason": "Sexual performance or desire: Meta does not allow it in ads for supplements.",
+      "any": "جنسي\\w*|الجنسيه|الرغبه|الانتصاب|القذف|بالمتزوج\\w*|المتزوج\\w*|الفحول\\w*|فياغرا|viagra|sexuel\\w*|libido|impuissan\\w*|erection|érection",
+      "unless": "{negation}",
+      "unless_window": 1
+    },
+    {
+      "id": "fertility",
+      "category": "fertility",
+      "severity": "block",
+      "reason": "Fertility and having children (الإنجاب، العقم، تكون أب) is a health claim Meta rejects.",
+      "any": "الانجاب|بالانجاب|للانجاب|الخصوبه|العقم|(?:تكون|تولي|تصبح)\\s(?:اب|ام)(?:\\s|$)|fertilit\\w*|sterilit\\w*"
+    },
+    {
+      "id": "stop_medicine",
+      "category": "medicine",
+      "severity": "block",
+      "reason": "Suggests stopping or replacing medicine.",
+      "any": "دوا|الدوا|الادويه|ادويه|الدواء|medicament\\w*|médicament\\w*",
+      "near": "تحبس|يحبس|حبس|بلاصه|بدل|عوض|تخلي|تترك|ترك|توقف|اوقف|remplace\\w*|arret\\w*",
+      "window": 3
+    },
+    {
+      "id": "before_after",
+      "category": "before_after",
+      "severity": "block",
+      "reason": "Before / after comparisons are not allowed.",
+      "any": "قبل\\s?و?\\s?بعد|avant\\s?/?\\s?apres|avant\\s?/?\\s?après"
+    },
+    {
+      "id": "weight_loss",
+      "category": "weight",
+      "severity": "block",
+      "reason": "A number of kilos lost is an unrealistic weight-loss claim.",
+      "any": "\\d+\\s?(?:كيلو|kg|كلغ)",
+      "near": "تنقص|ينقص|تخسر|نقصت|خسرت|تنحي|الوزن|الكرش|maigri\\w*|perdu",
+      "window": 4
+    },
+    {
+      "id": "condition_mention",
+      "category": "health",
+      "severity": "warn",
+      "reason": "Names a disease or a condition: allowed if it does not promise to treat it or say the viewer has it.",
+      "any": "{condition}|(?:^|\\s)(?:ال)?(?:مرض|مرضى|مريض\\w*)(?:\\s|$)|السعال|السعله"
+    },
+    {
+      "id": "medicine_word",
+      "category": "health",
+      "severity": "warn",
+      "reason": "Medicine / cure words (دواء، علاج، شفاء): fine when he says it is not a medicine, risky otherwise.",
+      "any": "(?:^|\\s)(?:ال)?(?:دوا|دواء|علاج|شفا|شفاء)(?:\\s|$)|remede|remède|traitement"
+    },
+    {
+      "id": "doctor",
+      "category": "health",
+      "severity": "warn",
+      "reason": "Doctors recommending the product is a claim that needs proof.",
+      "any": "(?:^|\\s)(?:ال|لل|ب)?(?:طبيب\\w*|اطباء|اطبا|اطيباء|دكتور\\w*)|docteur|medecin|médecin"
+    },
+    {
+      "id": "timed_results",
+      "category": "guarantee",
+      "severity": "warn",
+      "reason": "Results within a set time ('في 3 أيام', 'من أول ملعقة') read as a promise.",
+      "any": "(?:في|من|بعد)\\s(?:\\d+\\s?(?:ايام|يوم|نهار|سيمانات|اسابيع|اسبوع|شهور|شهر|ملعقات)|يومين|جمعه|سيمانه|اسبوع|شهر|اول\\s(?:ملعقه|حبه|مره|يوم|نهار))",
+      "near": "نتيج\\w*|نتايج|تحسن|تبرا|يبرا|تريح|يروح|يحبس|تحبس|فرق",
+      "window": 4
+    },
+    {
+      "id": "organ_claim",
+      "category": "health",
+      "severity": "warn",
+      "reason": "Acts on an organ (تنقي الرئتين، الدورة الدموية، المناعة): a reviewer may read it as a health claim.",
+      "any": "الريتين|رييتين|ريتين|الريه|الرئه|الكبد|الكلى|القلب|الشرايين|الدوره الدمويه|المناعه|immunit\\w*"
+    },
+    {
+      "id": "pregnancy",
+      "category": "health",
+      "severity": "warn",
+      "reason": "Pregnancy is a sensitive health topic: keep it out of the ad unless it is a safety warning.",
+      "any": "(?:^|\\s)(?:ال)?(?:حمل|حامل)(?:\\s|$)|enceinte|grossesse"
+    },
+    {
+      "id": "science_proof",
+      "category": "guarantee",
+      "severity": "warn",
+      "reason": "'Scientifically proven' needs proof Meta can check.",
+      "any": "علميا|دراسات|مثبت|prouve|prouvé|cliniquement"
+    },
+    {
+      "id": "fake_urgency",
+      "category": "urgency",
+      "severity": "warn",
+      "reason": "Pressure to buy now ('آخر فرصة', 'الكمية محدودة') is flagged as misleading when it is not true.",
+      "any": "اخر فرصه|الكميه محدوده|كميه محدوده|غير اليوم|derniere chance|dernière chance|stock limite|stock limité"
+    }
+  ]
+}

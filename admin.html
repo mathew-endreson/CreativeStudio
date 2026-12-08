@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CreativeStudio admin</title>
+  <meta name="robots" content="noindex" />
+  <link rel="stylesheet" href="site.css" />
+  <script src="config.js"></script>
+</head>
+<body>
+  <div class="wrap">
+    <header class="top">
+      <a class="brand" href="./"><span class="mark" aria-hidden="true"></span>CreativeStudio</a>
+      <nav aria-label="Site">
+        <a href="./">Download</a>
+        <span id="who" class="muted"></span>
+        <a id="signout" href="#" class="hidden">Sign out</a>
+      </nav>
+    </header>
+
+    <main>
+      <section id="login" class="glass card" style="max-width: 420px; margin: 40px auto">
+        <h2 style="margin: 0 0 4px">Admin</h2>
+        <p class="muted" style="margin: 0 0 18px">Sign in with your CreativeStudio account. Only admins get past this page.</p>
+        <form id="login-form">
+          <label for="email">Email</label>
+          <input id="email" type="email" autocomplete="username" required />
+          <label for="password" style="margin-top: 12px">Password</label>
+          <input id="password" type="password" autocomplete="current-password" required />
+          <div class="row" style="margin-top: 18px">
+            <button class="btn primary" type="submit">Sign in</button>
+          </div>
+        </form>
+        <div id="login-msg" class="note hidden" style="margin-top: 14px" role="status"></div>
+      </section>
+
+      <section id="panel" class="hidden">
+        <nav id="tabs" class="tabs" aria-label="Admin sections">
+          <a href="#users" data-tab="users">Users</a>
+          <a href="#ads" data-tab="ads">Ads</a>
+          <a href="#policy" data-tab="policy">Policy rules</a>
+          <a href="#settings" data-tab="settings">Settings</a>
+        </nav>
+
+        <!-- ================= Users ================= -->
+        <div id="view-users" class="view">
+          <div class="glass card" style="margin-bottom: 14px">
+            <div class="row" style="justify-content: space-between; margin-bottom: 14px">
+              <h2 style="margin: 0">Overview</h2>
+              <span id="latest-note" class="muted"></span>
+            </div>
+            <div id="stats" class="stats" role="group" aria-label="Users by status (click to filter the list)"></div>
+            <div class="two">
+              <div>
+                <h3 class="sub">PCs by app version</h3>
+                <div id="versions" class="meter num"></div>
+                <p id="versions-empty" class="tiny hidden" style="margin: 0">No PC has activated yet.</p>
+              </div>
+              <div>
+                <h3 class="sub">Downloads per version</h3>
+                <div id="downloads" class="kv num"></div>
+                <p id="downloads-note" class="tiny" style="margin: 6px 0 0">Counted by GitHub on the installer of each release.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="glass card" style="margin-bottom: 14px">
+            <h2 style="margin: 0 0 4px">Add a user</h2>
+            <p class="muted" style="margin: 0 0 16px">The account is confirmed at once. The password is shown once; give it to the user with the download link. Plan "pro" licenses them now; "trial" leaves the app's own trial to the first sign-in.</p>
+            <form id="add-form" class="row">
+              <div class="field"><label for="new-email">Email</label><input id="new-email" type="email" required placeholder="name@example.com" /></div>
+              <div class="field"><label for="new-password">Password (blank = made for you)</label><input id="new-password" type="text" autocomplete="off" minlength="8" placeholder="at least 8 characters" /></div>
+              <div class="field narrow"><label for="new-plan">Plan</label><select id="new-plan"><option value="pro">pro</option><option value="trial">trial</option></select></div>
+              <div class="field narrow"><label for="new-days">Days</label><input id="new-days" type="number" min="1" max="3650" value="365" /></div>
+              <div class="field narrow"><label for="new-devices">PCs</label><input id="new-devices" type="number" min="0" max="50" value="1" /></div>
+              <div class="field narrow" style="align-self: end"><button class="btn primary" type="submit">Add user</button></div>
+            </form>
+            <div id="add-msg" class="note hidden" style="margin-top: 14px" role="status"></div>
+          </div>
+
+          <div class="glass card">
+            <div class="row" style="justify-content: space-between; margin-bottom: 10px">
+              <h2 style="margin: 0">Users <span id="count" class="muted"></span></h2>
+              <div class="row">
+                <input id="filter" type="search" placeholder="Filter by email or PC" style="width: 220px" aria-label="Filter users" />
+                <button id="reload" class="btn small" type="button">Reload</button>
+              </div>
+            </div>
+            <div id="panel-msg" class="note hidden" role="status" style="margin-bottom: 10px"></div>
+            <div style="overflow-x: auto">
+              <table class="users-table">
+                <thead><tr><th>User</th><th>Status</th><th>Plan · ends</th><th>PCs</th><th>Made</th><th>Last sign-in</th><th>Actions</th></tr></thead>
+                <tbody id="users"></tbody>
+              </table>
+            </div>
+            <p id="users-empty" class="muted hidden" style="margin: 14px 0 0">No user matches.</p>
+          </div>
+        </div>
+
+        <!-- ================= One user ================= -->
+        <div id="view-user" class="view hidden"></div>
+
+        <!-- ================= Ads ================= -->
+        <div id="view-ads" class="view hidden">
+          <div class="glass card">
+            <div class="row" style="justify-content: space-between; margin-bottom: 6px">
+              <h2 style="margin: 0">Ads <span id="ads-count" class="muted"></span></h2>
+              <div class="row">
+                <input id="ads-q" type="search" placeholder="Meta Ad ID, ad, product or email" style="width: 280px" aria-label="Search ads" />
+                <button id="ads-reload" class="btn small" type="button">Reload</button>
+              </div>
+            </div>
+            <p class="muted" style="margin: 0 0 12px">Every ad the apps rendered, with the Meta Ad ID its user gave it after uploading it to Meta. An ad is late when it has no ID <span id="ads-grace">3 days</span> after its first render; while one is late, that PC renders no new ad. Click an ad for its ID history and renders.</p>
+            <div id="ads-filters" class="chips" role="group" aria-label="Show ads"></div>
+            <div id="ads-msg" class="note hidden" role="status" style="margin: 10px 0"></div>
+            <div style="overflow-x: auto">
+              <table>
+                <thead><tr><th>Ad</th><th>User</th><th>Product</th><th>Meta Ad ID</th><th>Rendered</th><th>Length</th></tr></thead>
+                <tbody id="ads"></tbody>
+              </table>
+            </div>
+            <p id="ads-empty" class="muted hidden" style="margin: 14px 0 0">No ad matches.</p>
+            <div class="row" style="margin-top: 12px"><button id="ads-more" class="btn small hidden" type="button">Show more</button></div>
+          </div>
+        </div>
+
+        <!-- ================= Policy rules ================= -->
+        <div id="view-policy" class="view hidden">
+          <div class="glass card" style="margin-bottom: 14px">
+            <h2 style="margin: 0 0 4px">Meta ad policy</h2>
+            <p class="muted" style="margin: 0 0 14px">The words every app looks for in transcripts. <b>Block</b>: the words never go into an ad. <b>Warn</b>: the user sees them, the ad may keep them. Rules come with the app; here you switch one off, change it or add one, and every app picks your change up at its next start or within 6 hours. Users cannot override a block. Patterns are regular expressions on normalized text (no tashkeel, أإآ → ا, ى → ي, ة → ه, Arabic digits → 0-9, lower case, no punctuation); <code>{name}</code> writes in a shared piece.</p>
+            <label for="try">Try a sentence against every rule that is on</label>
+            <textarea id="try" rows="2" dir="auto" placeholder="مثلا: هاد العسل يداوي السكري نهائيا"></textarea>
+            <div id="try-hits" class="hits" aria-live="polite"></div>
+          </div>
+
+          <div id="rule-editor" class="glass card hidden" style="margin-bottom: 14px"></div>
+
+          <div class="glass card" style="margin-bottom: 14px">
+            <div class="row" style="justify-content: space-between; margin-bottom: 10px">
+              <h2 style="margin: 0">Rules <span id="rules-count" class="muted"></span></h2>
+              <div class="row">
+                <input id="rules-q" type="search" placeholder="Filter rules" style="width: 200px" aria-label="Filter rules" />
+                <button id="rule-add" class="btn small primary" type="button">Add a rule</button>
+              </div>
+            </div>
+            <div id="policy-msg" class="note hidden" role="status" style="margin-bottom: 10px"></div>
+            <div style="overflow-x: auto">
+              <table>
+                <thead><tr><th>Rule</th><th>Severity</th><th>From</th><th>On</th><th>Actions</th></tr></thead>
+                <tbody id="rules"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="glass card">
+            <h2 style="margin: 0 0 4px">Shared pieces</h2>
+            <p class="muted" style="margin: 0 0 12px">Written into patterns as <code>{name}</code>: one list of conditions, used by many rules.</p>
+            <div style="overflow-x: auto">
+              <table>
+                <thead><tr><th>Name</th><th>Pattern</th><th>From</th><th>Actions</th></tr></thead>
+                <tbody id="terms"></tbody>
+              </table>
+            </div>
+            <div id="term-editor" class="hidden" style="margin-top: 14px"></div>
+          </div>
+        </div>
+
+        <!-- ================= Settings ================= -->
+        <div id="view-settings" class="view hidden">
+          <div class="glass card">
+            <h2 style="margin: 0 0 4px">Meta Ad ID</h2>
+            <p class="muted" style="margin: 0 0 16px">How long a rendered ad may go without its Meta Ad ID. Past that, the user's PC renders no new ad until the ID is in (re-rendering an existing ad still works). Apps download this with the rules: at their next start or within 6 hours. 0 = the ID is needed before the next new ad.</p>
+            <form id="settings-form" class="row">
+              <div class="field narrow"><label for="grace">Days</label><input id="grace" type="number" min="0" max="365" step="0.5" required /></div>
+              <div class="field narrow" style="align-self: end"><button class="btn primary" type="submit">Save</button></div>
+              <span id="grace-note" class="tiny" style="align-self: end; padding-bottom: 10px"></span>
+            </form>
+            <div id="settings-msg" class="note hidden" role="status" style="margin-top: 14px"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+    <footer><span>Admins see every account, its license, its PCs and what its apps reported: products, ads with their Meta Ad IDs, jobs and Claude cost (metadata only: never a video or a transcript). A PC's "last seen" is its last license check or report. Deleting a user removes the account, its license, its PCs and its reports for good.</span></footer>
+  </div>
+  <script src="policy.js"></script>
+  <script src="admin.js"></script>
+  <script src="admin-views.js"></script>
+</body>
+</html>
